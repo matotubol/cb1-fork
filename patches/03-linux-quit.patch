@@ -1,0 +1,15 @@
+diff --git a/xbmc/application/ApplicationMessageHandling.cpp b/xbmc/application/ApplicationMessageHandling.cpp
+index 18517b3..9c268e4 100644
+--- a/xbmc/application/ApplicationMessageHandling.cpp
++++ b/xbmc/application/ApplicationMessageHandling.cpp
+@@ -131,6 +131,10 @@ void CApplicationMessageHandling::OnApplicationMessage(MESSAGING::ThreadMessage*
+ 
+     case TMSG_QUIT:
+       m_app.SetExitCode(EXITCODE_QUIT);
++#if defined(TARGET_LINUX) && !defined(TARGET_ANDROID)
++      // Recording the CEC exit code alone leaves the Linux event loop running.
++      m_app.Stop(EXITCODE_QUIT);
++#endif
+       break;
+ 
+     case TMSG_SHUTDOWN:
