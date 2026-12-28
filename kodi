@@ -16,43 +16,58 @@ if [[ ! -x $kd/install/lib/kodi/kodi.bin || ! -f $kd/ready ]]; then
     echo "Build this revision with ./build-kodi $revision first." >&2
     exit 1
 fi
+if [[ ${1:-} == --quit ]]; then
+    exec /usr/bin/python3 -IB "$root/platform/linux/kodi/quit.py" "$kd/install/lib/kodi/kodi.bin"
+fi
+
+# Normal starts (including a movie path) use the leased LG and HP remote.
+# Queries must never acquire the TV or create a new profile.
+cb=$kd/native
+mode=lease
 skin=skin.estuary
-export KODI_HOME=$kd/install/share/kodi
-if [[ ${1:-} == --skin ]]; then
+while (( $# )); do
+    case "$1" in
+        --skin) skin=skin.videoengine ;;
+        --windowed) mode=windowed ;;
+        --tv) mode=tv ;;
+        --lease) mode=lease ;;
+        --gbm) mode=gbm ;;
+        -h|--help|-v|--version) mode=query; break ;;
+        --) shift; break ;;
+        *) break ;;
+    esac
     shift
+done
+export KODI_HOME=$kd/install/share/kodi
+if [[ $skin == skin.videoengine && $mode != query ]]; then
     "$root/skin" --revision "$revision" --stage
     export KODI_HOME=$kd/skin-home
     profiles=$profiles/skin
-    skin=skin.videoengine
 fi
-cb=$kd/native
-opts=(--windowing=wayland --audio-backend=alsa+pulseaudio)
 profile=$profiles/kodi
-if [[ ${1:-} == --lease ]]; then
-    shift
-    profile=$profiles/kodi-lease
-elif [[ ${1:-} == --tv ]]; then
-    shift
-    opts=(--windowing=wayland --audio-backend=alsa -fs)
-    profile=$profiles/kodi-tv
-elif [[ ${1:-} == --gbm ]]; then
-    shift
-    opts=(--windowing=gbm --audio-backend=alsa --standalone)
-    profile=$profiles/kodi-gbm
-fi
+case "$mode" in
+    windowed) opts=(--windowing=wayland --audio-backend=alsa+pulseaudio) ;;
+    lease) profile=$profiles/kodi-lease ;;
+    tv) profile=$profiles/kodi-tv; opts=(--windowing=wayland --audio-backend=alsa -fs) ;;
+    gbm) profile=$profiles/kodi-gbm; opts=(--windowing=gbm --audio-backend=alsa --standalone) ;;
+esac
 export KODI_BIN_HOME=$kd/install/lib/kodi
 export KODI_DATA=${VE_KODI_DATA:-$profile}
 export KODI_TEMP=$KODI_DATA/temp
 libs=$kd/prefix/lib:$kd/sysroot/usr/lib/x86_64-linux-gnu:$cb/lib
+if [[ $mode == query ]]; then
+    export LD_LIBRARY_PATH=$libs
+    exec "$KODI_BIN_HOME/kodi.bin" "$1"
+fi
 mkdir -p "$KODI_DATA/userdata" "$KODI_TEMP"
 settings=$KODI_DATA/userdata/guisettings.xml
 # Previewing a skin alongside the leased player needs a separate local RPC port.
-if [[ $profile == "$profiles/kodi" && ! -e $KODI_DATA/userdata/advancedsettings.xml ]]; then
+if [[ $mode == windowed && ! -e $KODI_DATA/userdata/advancedsettings.xml ]]; then
     port=19878
     if [[ $skin == skin.videoengine ]]; then port=19888; fi
     echo "<advancedsettings><jsonrpc><tcpport>$port</tcpport></jsonrpc></advancedsettings>" > "$KODI_DATA/userdata/advancedsettings.xml"
 fi
-if [[ $profile == "$profiles/kodi-lease" ]]; then
+if [[ $mode == lease ]]; then
     # A stock GBM binary would enumerate the entire card instead.
     if ! grep -aqF 'KODI_DRM_LEASE_FD' "$KODI_BIN_HOME/kodi.bin"; then
         echo 'This Kodi build lacks lease support. Rebuild the patched xbmc checkout.' >&2
@@ -83,7 +98,7 @@ XML
     exec /usr/bin/python3 -IB "$root/platform/linux/direct-session.py" \
         /usr/bin/python3 -IB "$root/platform/linux/kodi/control.py" \
         "$KODI_BIN_HOME/kodi.bin" "$@"
-elif [[ $profile == "$profiles/kodi-tv" && ! -e $settings ]]; then
+elif [[ $mode == tv && ! -e $settings ]]; then
     cat > "$settings" <<XML
 <settings version="4">
   <viewstates />
@@ -99,7 +114,7 @@ elif [[ $profile == "$profiles/kodi-tv" && ! -e $settings ]]; then
   <setting id="audiooutput.ac3transcode">false</setting>
 </settings>
 XML
-elif [[ ${opts[0]} == --windowing=wayland && ! -e $settings ]]; then
+elif [[ $mode == windowed && ! -e $settings ]]; then
     # Seed a window once. Kodi owns subsequent settings changes.
     cat > "$settings" <<XML
 <settings version="4">

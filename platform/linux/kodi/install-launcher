@@ -8,24 +8,28 @@ cat > "$file" <<DESKTOP
 [Desktop Entry]
 Type=Application
 Name=Kodi CB1
-Comment=Develop Kodi skins and add-ons on Ubuntu
+Comment=Play fullscreen on the LG with a remote on the HP
 Exec="$PWD/kodi"
 Icon=$PWD/target/$(cat libreelec.rev)/install/share/kodi/media/icon256x256.png
 Terminal=false
 Categories=AudioVideo;Video;Player;
-Actions=Lease;Skin;LG;
+Actions=Window;Skin;LG;Quit;
 
 [Desktop Action Skin]
-Name=Preview VideoEngine home
-Exec="$PWD/kodi" --skin
+Name=Preview VideoEngine home in a window
+Exec="$PWD/kodi" --skin --windowed
 
-[Desktop Action Lease]
-Name=Lease LG TV for native CB1 playback
-Exec="$PWD/kodi" --lease
+[Desktop Action Window]
+Name=Open Kodi in a desktop window
+Exec="$PWD/kodi" --windowed
 
 [Desktop Action LG]
-Name=Open fullscreen on LG TV
+Name=Open LG in SDR without remote
 Exec="$PWD/kodi" --tv
+
+[Desktop Action Quit]
+Name=Quit Kodi CB1
+Exec="$PWD/kodi" --quit
 DESKTOP
 desktop-file-validate "$file"
 update-desktop-database "$dir"

@@ -7,14 +7,16 @@ The desktop window, TV and skin preview each have their own settings. No VideoEn
 ## Launch
 
 Run these commands from this directory. The GNOME application **Kodi CB1**
-also offers launch options on right-click.
+starts fullscreen on the LG with a remote on the HP. Right-click the
+launcher for windowed development, SDR or Quit.
 
 | Command | Mode |
 | --- | --- |
-| `./kodi` | Stock Estuary in an Ubuntu window |
-| `./kodi --skin` | VideoEngine home preview in its own window profile |
-| `./kodi --lease` | Kodi GBM on the LG, GNOME and the remote window on the HP |
-| `./kodi --skin --lease` | Custom home with the same direct TV output |
+| `./kodi` or `./kodi --lease` | Stock Estuary on the leased LG and remote on the HP |
+| `./kodi --skin` | VideoEngine home on the leased LG with the same remote |
+| `./kodi --windowed` | Stock Estuary in an Ubuntu window |
+| `./kodi --skin --windowed` | VideoEngine home preview in a desktop window |
+| `./kodi --quit` | Request a clean exit from the active build |
 | `./kodi --tv` | Fullscreen Wayland SDR fallback for the LG |
 | `./kodi --gbm` | Standalone GBM session with direct access to input and display |
 
@@ -22,8 +24,10 @@ Append a local movie path to play it. Keep receiver volume low when
 testing passthrough. The lease launcher expects the patched AMD kernel,
 the LG TV SSCR2 on HDMI-1 and a second monitor in extended mode. It
 temporarily removes the LG from GNOME. Focus the remote window to control
-Kodi with arrows, Enter, Space, Backspace, O or X. Close that window or
-quit Kodi to restore the desktop. Run `./platform/linux/check-output`
+Kodi with arrows, Enter, Space, Backspace, O or X. Close that window or use **Ctrl+Q** in the remote
+to restore the desktop. If a menu gets stuck, run `./kodi --quit`.
+It signals the leased Kodi player first, or a single running desktop
+instance of this build. Run `./platform/linux/check-output`
 during playback to inspect HDMI metadata.
 
 Profiles live in `local/kodi*` and `local/skin/kodi*`. The profile's
@@ -90,7 +94,7 @@ Kodi patches and [the selected LibreELEC commit](libreelec.rev).
    Kodi base if they change. Verify the CB1, FFmpeg and libplacebo pins,
    kernel requirements and the skin API.
 3. Build the chosen full LibreELEC commit with `./build-kodi COMMIT`.
-   Run `./check COMMIT` and `./kodi --revision COMMIT --skin`. Candidate
+   Run `./check COMMIT` and `./kodi --revision COMMIT --skin --windowed`. Candidate
    profiles live under `local/preview/`. Close active TV playback before
    trying `./kodi --revision COMMIT --lease`.
 4. After testing, run `./update --use COMMIT`. It checks the binary

@@ -4,6 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 rev=${1:-$(cat libreelec.rev)}
 ./kodi --revision "$rev" --version
+./platform/linux/kodi/test-launch
 ./crates/ve-cb1/tests/test-scanout
 ./crates/ve-cb1/tests/test-lease
 /usr/bin/python3 -IB platform/linux/test-display-session.py

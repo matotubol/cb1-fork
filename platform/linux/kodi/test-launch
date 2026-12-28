@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# Exercise launcher routing with stubs. Never connect to the compositor.
+set -euo pipefail
+cd "$(dirname "$0")/../../.."
+dir=$(mktemp -d "$PWD/target/launch.XXXXXXXX")
+trap 'rm -rf -- "$dir"' EXIT
+rev=$(cat libreelec.rev)
+kd=$dir/target/$rev
+mkdir -p "$kd/install/lib/kodi" "$dir/platform/linux"
+cp kodi libreelec.rev "$dir"
+touch "$kd/ready"
+cat > "$kd/install/lib/kodi/kodi.bin" <<'STUB'
+#!/usr/bin/env bash
+# KODI_DRM_LEASE_FD
+printf '%s\n' "$@"
+STUB
+chmod +x "$kd/install/lib/kodi/kodi.bin"
+cat > "$dir/platform/linux/direct-session.py" <<'STUB'
+import os
+from pathlib import Path
+import sys
+assert Path(sys.argv[3]).name == "control.py"
+assert Path(sys.argv[4]).name == "kodi.bin"
+assert Path(os.environ["KODI_DATA"]).name == "kodi-lease"
+print("lease", *sys.argv[5:])
+STUB
+unset VE_KODI_DATA
+cd "$dir"
+[[ $(./kodi --version) == --version && ! -d local ]]
+[[ $(./kodi) == lease ]]
+[[ $(./kodi --lease) == lease ]]
+[[ $(./kodi 'Movie File.mkv') == 'lease Movie File.mkv' ]]
+[[ $(./kodi --windowed) == $'--windowing=wayland\n--audio-backend=alsa+pulseaudio' ]]
+[[ $(./kodi --tv) == $'--windowing=wayland\n--audio-backend=alsa\n-fs' ]]
+grep -q 'services.esport">19777' local/kodi-lease/userdata/guisettings.xml
+grep -q 'videoscreen.screenmode">WINDOW' local/kodi/userdata/guisettings.xml
+echo 'Default TV launch, explicit window, queries and movie arguments passed.'

@@ -73,5 +73,5 @@ if base != wanted:
     print('Trial merge of committed Kodi changes succeeded. No checkout changed.')
     print(f'After review, merge on a branch in xbmc: git -C xbmc merge --no-ff {wanted}')
 print(f'Build after review: ./build-kodi {new}')
-print(f'Preview: ./kodi --revision {new}')
+print(f'Preview: ./kodi --revision {new} --windowed')
 print('No version was activated.')

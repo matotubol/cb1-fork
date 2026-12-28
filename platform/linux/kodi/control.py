@@ -43,6 +43,8 @@ def main():
                      button_name=key).send(sock, REMOTE, uid=0)
 
     def key_pressed(controller, keyval, code, state):
+        if keyval in (Gdk.KEY_q, Gdk.KEY_Q) and state & Gdk.ModifierType.CONTROL_MASK:
+            return stop()
         if state & (Gdk.ModifierType.ALT_MASK | Gdk.ModifierType.CONTROL_MASK |
                     Gdk.ModifierType.SUPER_MASK):
             return False
@@ -65,7 +67,7 @@ def main():
             button.connect("clicked", lambda _, k=key: send(k))
             buttons.append(button)
         layout.append(buttons)
-    close = Gtk.Button(label="Quit Kodi and return TV to GNOME")
+    close = Gtk.Button(label="Quit Kodi and return TV to GNOME  ·  Ctrl+Q")
     layout.append(close)
     window.set_child(layout)
     loop = GLib.MainLoop()
@@ -97,8 +99,7 @@ def main():
         window.present()
         loop.run()
     finally:
-        requested_stop = proc.poll() is None
-        if requested_stop:
+        if proc.poll() is None:
             proc.terminate()
             try:
                 proc.wait(timeout=4)
@@ -106,9 +107,9 @@ def main():
                 proc.kill()
                 proc.wait()
         sock.close()
-    # This Kodi build reports EXITCODE_RESTARTAPP on SIGTERM. The
-    # controller is shutting down, so do not start a second player.
-    return 0 if requested_stop and proc.returncode == 65 else proc.returncode
+    # Both the remote and ./kodi --quit use SIGTERM, which Kodi reports
+    # as EXITCODE_RESTARTAPP. The session ends when it releases the TV.
+    return 0 if proc.returncode == 65 else proc.returncode
 
 
 if __name__ == "__main__":
