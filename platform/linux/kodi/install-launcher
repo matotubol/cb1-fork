@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/../../.."
+dir="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
+mkdir -p "$dir"
+file="$dir/org.videoengine.KodiCB1.desktop"
+cat > "$file" <<DESKTOP
+[Desktop Entry]
+Type=Application
+Name=Kodi CB1
+Comment=Develop Kodi skins and add-ons on Ubuntu
+Exec="$PWD/kodi"
+Icon=$PWD/target/$(cat libreelec.rev)/install/share/kodi/media/icon256x256.png
+Terminal=false
+Categories=AudioVideo;Video;Player;
+Actions=Lease;Skin;LG;
+
+[Desktop Action Skin]
+Name=Preview VideoEngine home
+Exec="$PWD/kodi" --skin
+
+[Desktop Action Lease]
+Name=Lease LG TV for native CB1 playback
+Exec="$PWD/kodi" --lease
+
+[Desktop Action LG]
+Name=Open fullscreen on LG TV
+Exec="$PWD/kodi" --tv
+DESKTOP
+desktop-file-validate "$file"
+update-desktop-database "$dir"

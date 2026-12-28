@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-2.0-or-later
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+mkdir -p target
+probe=$(mktemp "$PWD/target/check-output.XXXXXXXX")
+trap 'rm -f -- "$probe"' EXIT
+cc -std=gnu11 -Wall -Wextra -Werror platform/linux/check-output.c \
+    $(pkg-config --cflags --libs libdrm) -o "$probe"
+"$probe" "$@"

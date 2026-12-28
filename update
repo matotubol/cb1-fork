@@ -1,0 +1,77 @@
+#!/usr/bin/env python3
+"""Compare upstream to the active build. Activation is an explicit operation."""
+import argparse
+import json
+from pathlib import Path
+import re
+import subprocess
+import sys
+
+root = Path(__file__).resolve().parent
+pin = root / 'libreelec.rev'
+active = pin.read_text().strip()
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument('--use', metavar='COMMIT', help='switch to a tested local build or roll back')
+args = parser.parse_args()
+
+
+def git(path, *cmd):
+    return subprocess.check_output(['git', '-C', path, *cmd], text=True).strip()
+
+
+if args.use:
+    new = args.use.lower()
+    if not re.fullmatch('[a-f0-9]{40}', new) or not (root/'target'/new/'ready').is_file():
+        sys.exit('Build and test this full revision first with ./build-kodi COMMIT')
+    subprocess.run([root/'kodi', '--revision', new, '--version'], check=True)
+    subprocess.run([root/'check', new], check=True)
+    temp = pin.with_suffix('.rev.tmp')
+    temp.write_text(new + '\n')
+    temp.replace(pin)
+    print(f'Active: {new}\nRollback: ./update --use {active}')
+    sys.exit()
+
+le = root/'local/src/libreelec-CB1'/active
+kodi = root/'xbmc'
+if not le.is_dir() or not (kodi/'.git').is_dir():
+    sys.exit('Run ./build-kodi to prepare this checkout first.')
+git(le, 'fetch', '--depth=64', 'upstream', 'main')
+new = git(le, 'rev-parse', 'upstream/main')
+print(f'Active   {active}\nUpstream {new}')
+if active == new:
+    print('Already at upstream main.')
+    sys.exit(0)
+
+
+def pins(rev):
+    return json.loads(git(le, 'show', rev + ':config/cb1-versions.json'))
+
+
+def version(entry):
+    return entry.get('source_revision') or entry.get('revision') or entry.get('version')
+
+
+before, after = pins(active), pins(new)
+for component in sorted(set(before) | set(after)):
+    if before.get(component) != after.get(component):
+        print(f'{component}: {version(before.get(component, {}))} -> {version(after.get(component, {}))}')
+print('\nIntegration changes')
+print(git(le, 'diff', '--stat', active, new))
+base = before['Kodi']['source_revision']
+wanted = after['Kodi']['source_revision']
+if base != wanted:
+    git(kodi, 'fetch', '--depth=64', 'upstream', wanted)
+    print('\nKodi changes')
+    print(git(kodi, 'diff', '--stat', base, wanted))
+    if git(kodi, 'status', '--porcelain'):
+        sys.exit('Kodi has local edits. Commit them in xbmc before checking the merge.')
+    result = subprocess.run(['git', '-C', kodi, 'merge-tree', '--write-tree', '--name-only',
+                             '--merge-base', base, 'HEAD', wanted], capture_output=True, text=True)
+    if result.returncode:
+        print(result.stdout, result.stderr)
+        sys.exit('Kodi needs manual merge review. The working tree has not changed.')
+    print('Trial merge of committed Kodi changes succeeded. No checkout changed.')
+    print(f'After review, merge on a branch in xbmc: git -C xbmc merge --no-ff {wanted}')
+print(f'Build after review: ./build-kodi {new}')
+print(f'Preview: ./kodi --revision {new}')
+print('No version was activated.')

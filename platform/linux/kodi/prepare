@@ -1,0 +1,72 @@
+#!/usr/bin/env bash
+# Ubuntu 26.04 build dependencies, extracted without installing packages.
+set -euo pipefail
+cd "$(dirname "$0")/../../.."
+kd=${1:?pass an absolute build directory}
+sys=$kd/sysroot/usr
+arch=$(gcc -dumpmachine)
+lib=$sys/lib/$arch
+mkdir -p "$kd"/{deb,sysroot,prefix,tools}
+cd "$kd"
+packages=(
+    flatbuffers-compiler libflatbuffers-dev libass-dev libcrossguid-dev
+    libcurl4-openssl-dev libexiv2-dev libfmt-dev libfreetype-dev libfribidi-dev
+    libfstrcmp-dev libharfbuzz-dev libdvdread-dev libdvdnav-dev liblzo2-dev
+    libpcre2-dev nlohmann-json3-dev libspdlog-dev libsqlite3-dev libtag1-dev
+    libtinyxml-dev libtinyxml2-dev libinput-dev libxkbcommon-dev libudev-dev
+    libiso9660-dev libcdio-dev libmicrohttpd-dev libxslt1-dev libpng-dev
+    libjpeg-dev libgif-dev waylandpp-dev wayland-protocols libwayland-dev
+    uuid-dev libcap-dev libdbus-1-dev libunistring-dev libgcrypt20-dev
+    libgnutls28-dev libltdl-dev libudfread-dev libpulse-dev libgbm-dev
+    libbz2-dev libva-dev libdrm-dev libgles-dev libegl-dev libssl-dev
+    libasound2-dev libxml2-dev libfontconfig-dev liblzma-dev libpython3.14-dev
+    python3-dev python3-jinja2 gperf xsltproc
+)
+LC_ALL=C apt-get -s --no-install-recommends install "${packages[@]}" >packages.plan
+mapfile -t missing < <(awk '/^Inst /{print $2}' packages.plan)
+# Always stage the headers used by explicit CMake paths.
+(cd deb && apt-get download "${missing[@]}" libpython3.14-dev libcrossguid-dev)
+for file in deb/*.deb; do dpkg-deb -x "$file" sysroot; done
+
+# Resolve development symlinks to already-installed Ubuntu runtime libraries.
+while read -r path; do
+    name=$(basename "$(readlink "$path")")
+    if [[ -e /usr/lib/$arch/$name ]]; then
+        ln -sfn "/usr/lib/$arch/$name" "$path"
+    fi
+done < <(find "$sys/lib" -type l ! -exec test -e {} \; -print)
+# Some CMake packages reference a versioned runtime directly.
+for family in libharfbuzz libtag libexiv2 libpng16 libzstd libtinyxml2 libfmt libspdlog libflatbuffers; do
+    for path in /usr/lib/"$arch"/"$family".so.*; do
+        if [[ -f $path && ! -e $lib/${path##*/} ]]; then ln -s "$path" "$lib/"; fi
+    done
+done
+find "$sys" -name '*.pc' -exec sed -Ei \
+    "s|^([a-zA-Z_]+)=/usr|\\1=$sys|" {} +
+# Ubuntu's legacy CrossGUID has a header and library but no .pc file.
+cat > "$lib/pkgconfig/crossguid.pc" <<PC
+prefix=$sys
+libdir=$lib
+includedir=$sys/include
+Name: crossguid
+Description: Ubuntu CrossGUID
+Version: 0.1.0
+Libs: -L$lib -lcrossguid
+Cflags: -I$sys/include
+PC
+
+# Match the display timing interface and Python binding generator from CB1.
+curl -fLsS --retry 2 -o display.tar.xz \
+    https://gitlab.freedesktop.org/emersion/libdisplay-info/-/releases/0.4.0/downloads/libdisplay-info-0.4.0.tar.xz
+echo "43b180baa143e2035654759d84e2b2f5ee77d5fe817c423838c7fe59c0d68459  display.tar.xz" | sha256sum -c -
+tar xf display.tar.xz
+meson setup di-build libdisplay-info-0.4.0 --prefix="$kd/prefix" --libdir=lib --buildtype=release
+meson install -C di-build
+curl -fLsS --retry 2 -o swig.whl \
+    https://files.pythonhosted.org/packages/e3/0b/cea4ec8414faf951ec2702416f4dea63f9b5a092472e19cff83a0d1b137f/swig-4.5.1-py3-none-manylinux_2_12_x86_64.manylinux2010_x86_64.whl
+echo "e0cdc78a984dac35aa78091234e5d62909741ec63df6d03b0764075248cb7845  swig.whl" | sha256sum -c -
+unzip -qo swig.whl -d tools
+curl -fLsS --retry 2 -o glad.whl \
+    https://files.pythonhosted.org/packages/5b/a1/17b55d9c36f05bfa9225f5f1d75c1abd4e0fa992110a5d5e6545df96ea4f/glad2-2.0.8-py3-none-any.whl
+echo "cfe84018233043554710aa747d0bf4be55015154f8bcd451765d1984bcc9d70b  glad.whl" | sha256sum -c -
+unzip -qo glad.whl -d tools

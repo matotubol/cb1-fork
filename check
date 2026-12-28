@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# Test a built revision without borrowing a physical display.
+set -euo pipefail
+cd "$(dirname "$0")"
+rev=${1:-$(cat libreelec.rev)}
+./kodi --revision "$rev" --version
+./crates/ve-cb1/tests/test-scanout
+./crates/ve-cb1/tests/test-lease
+/usr/bin/python3 -IB platform/linux/test-display-session.py
+./platform/linux/kodi/test-lease "$rev"
+./platform/linux/check-output --self-test
+zip=$(./skin --revision "$rev")
+python3 - "$zip" "$rev" <<'PY'
+import sys
+import xml.etree.ElementTree as ET
+from pathlib import Path
+from zipfile import ZipFile
+
+base = Path('target') / sys.argv[2] / 'install/share/kodi/addons/skin.estuary'
+with ZipFile(sys.argv[1]) as archive:
+    assert not archive.testzip()
+    assert all(n.startswith('skin.videoengine/') and '..' not in Path(n).parts for n in archive.namelist())
+    assert ET.fromstring(archive.read('skin.videoengine/addon.xml')).get('id') == 'skin.videoengine'
+    assert archive.read('skin.videoengine/xml/Home.xml') == Path('addons/skin.videoengine/xml/Home.xml').read_bytes()
+    for path in ['xml/Settings.xml','xml/VideoFullScreen.xml','xml/VideoOSD.xml','xml/DialogSeekBar.xml','LICENSE.txt']:
+        assert archive.read('skin.videoengine/'+path) == (base / path).read_bytes(), path
+print('Skin package and inherited playback and settings screens verified')
+PY

@@ -1,0 +1,5 @@
+VideoEngine home is an independent replacement for the Estuary home window.
+The rest of the skin is assembled from the matching Kodi build. See
+LICENSE.txt for the original Estuary credits and licence terms.
+The cinema background is from Estuary's extras/home-images/movie.jpg.
+Its CC0 notice and source are in extras/home-images/LICENSE.

@@ -1,0 +1,12 @@
+/target/
+/local/
+/dist/
+__pycache__/
+*.pyc
+.env
+*.key
+*.pem
+*.strm
+*.sqlite*
+*.log
+/xbmc/

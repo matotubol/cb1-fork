@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-2.0-or-later
+set -euo pipefail
+root=$(cd "$(dirname "$0")/../.." && pwd)
+(
+    cd "$root"
+    mkdir -p target
+    out=$(mktemp -d "$PWD/target/lease.XXXXXXXX")
+    trap 'rm -rf -- "$out"' EXIT
+    xml=platform/linux/protocols/drm-lease-v1.xml
+    wayland-scanner client-header "$xml" "$out/drm-lease-v1-client-protocol.h"
+    wayland-scanner private-code "$xml" "$out/drm-lease-v1.c"
+    cc -std=gnu11 -Wall -Wextra -Werror -Wno-unused-parameter -O2 \
+        -I"$out" -Icrates/ve-cb1/src platform/linux/lease.c \
+        crates/ve-cb1/src/scanout.c "$out/drm-lease-v1.c" \
+        $(pkg-config --cflags --libs libdrm wayland-client) -o "$out/lease"
+    mv -f "$out/lease" target/ve-lease
+)
+exec "$root/target/ve-lease" "$@"

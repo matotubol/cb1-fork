@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Reject an invalid descriptor before Kodi can fall back to another output.
+set -euo pipefail
+cd "$(dirname "$0")/../../.."
+rev=${1:-$(cat libreelec.rev)}
+bin=target/$rev/install/lib/kodi/kodi.bin
+grep -aqF 'KODI_DRM_LEASE_FD' "$bin" || { echo "Build the lease-enabled Kodi first" >&2; exit 1; }
+scratch=$(mktemp -d "$PWD/target/$rev/reject.XXXXXXXX")
+trap 'rm -rf -- "$scratch"' EXIT
+ulimit -c 0
+for fd in 0 9 9junk; do
+    export VE_KODI_DATA="$scratch/$fd"
+    rc=0
+    env -u WAYLAND_DISPLAY -u DISPLAY KODI_DRM_LEASE_FD="$fd" \
+        timeout -k 2 10 ./kodi --revision "$rev" --gbm 9</dev/null >"$scratch/startup" 2>&1 || rc=$?
+    log="$VE_KODI_DATA/temp/kodi.log"
+    if [[ $rc != 255 ]] || ! grep -q 'failed to initialize Atomic DRM' "$log" ||
+        grep -Eq 'Using connector:|using the gbm windowing system|Using leased DRM output' "$log"; then
+        echo "Unexpected Kodi result for descriptor $fd (exit $rc)" >&2
+        tail -8 "$scratch/startup" >&2
+        exit 1
+    fi
+done
+echo 'Invalid lease descriptors rejected without display fallback.'

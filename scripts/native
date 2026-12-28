@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# Build the metadata, Blu-ray and graphics dependencies without a Studio tree.
+set -euo pipefail
+kd=$1
+cb=$kd/native
+root=$(cd "$(dirname "$0")/.." && pwd)
+mkdir -p "$root/target/cache" "$cb"
+if [[ ! -e $cb/CB1 ]]; then ln -s ../src/CB1 "$cb/CB1"; fi
+export PYTHONPATH=$kd/tools:$kd/sysroot/usr/lib/python3/dist-packages
+meson setup "$kd/bluray-build" "$kd/src/libbluray-cb1" \
+    --prefix="$cb" --libdir=lib --buildtype=release -Denable_tools=false \
+    -Dbdj_jar=disabled -Dlibxml2=disabled -Dfreetype=disabled -Dfontconfig=disabled
+meson install -C "$kd/bluray-build"
+meson setup "$kd/renderer-build" "$kd/src/libplacebo" \
+    --prefix="$cb" --libdir=lib --buildtype=release -Dopengl=enabled -Dvulkan=disabled -Ddemos=false
+meson install -C "$kd/renderer-build"
+"$root/platform/linux/lightgbm.sh" "$cb" "$root/target/cache"

@@ -1,0 +1,118 @@
+#!/usr/bin/env bash
+# Launch CB1 Kodi with a dedicated development profile.
+set -euo pipefail
+umask 077
+root=$(dirname "$(realpath "$0")")
+revision=$(cat "$root/libreelec.rev")
+profiles=$root/local
+if [[ ${1:-} == --revision ]]; then
+    revision=${2:?provide a built commit}
+    shift 2
+    profiles=$root/local/preview/$revision
+fi
+[[ $revision =~ ^[0-9a-f]{40}$ ]] || { echo "Invalid build revision" >&2; exit 1; }
+kd=$root/target/$revision
+if [[ ! -x $kd/install/lib/kodi/kodi.bin || ! -f $kd/ready ]]; then
+    echo "Build this revision with ./build-kodi $revision first." >&2
+    exit 1
+fi
+skin=skin.estuary
+export KODI_HOME=$kd/install/share/kodi
+if [[ ${1:-} == --skin ]]; then
+    shift
+    "$root/skin" --revision "$revision" --stage
+    export KODI_HOME=$kd/skin-home
+    profiles=$profiles/skin
+    skin=skin.videoengine
+fi
+cb=$kd/native
+opts=(--windowing=wayland --audio-backend=alsa+pulseaudio)
+profile=$profiles/kodi
+if [[ ${1:-} == --lease ]]; then
+    shift
+    profile=$profiles/kodi-lease
+elif [[ ${1:-} == --tv ]]; then
+    shift
+    opts=(--windowing=wayland --audio-backend=alsa -fs)
+    profile=$profiles/kodi-tv
+elif [[ ${1:-} == --gbm ]]; then
+    shift
+    opts=(--windowing=gbm --audio-backend=alsa --standalone)
+    profile=$profiles/kodi-gbm
+fi
+export KODI_BIN_HOME=$kd/install/lib/kodi
+export KODI_DATA=${VE_KODI_DATA:-$profile}
+export KODI_TEMP=$KODI_DATA/temp
+libs=$kd/prefix/lib:$kd/sysroot/usr/lib/x86_64-linux-gnu:$cb/lib
+mkdir -p "$KODI_DATA/userdata" "$KODI_TEMP"
+settings=$KODI_DATA/userdata/guisettings.xml
+# Previewing a skin alongside the leased player needs a separate local RPC port.
+if [[ $profile == "$profiles/kodi" && ! -e $KODI_DATA/userdata/advancedsettings.xml ]]; then
+    port=19878
+    if [[ $skin == skin.videoengine ]]; then port=19888; fi
+    echo "<advancedsettings><jsonrpc><tcpport>$port</tcpport></jsonrpc></advancedsettings>" > "$KODI_DATA/userdata/advancedsettings.xml"
+fi
+if [[ $profile == "$profiles/kodi-lease" ]]; then
+    # A stock GBM binary would enumerate the entire card instead.
+    if ! grep -aqF 'KODI_DRM_LEASE_FD' "$KODI_BIN_HOME/kodi.bin"; then
+        echo 'This Kodi build lacks lease support. Rebuild the patched xbmc checkout.' >&2
+        exit 1
+    fi
+    if [[ ! -e $settings ]]; then
+        cat > "$settings" <<XML
+<settings version="4">
+  <viewstates />
+  <setting id="lookandfeel.skin">$skin</setting>
+  <resolutions />
+  <setting id="videoscreen.monitor">HDMI-A-1</setting>
+  <setting id="videoscreen.screenmode">DESKTOP</setting>
+  <setting id="videoscreen.limitguisize">0</setting>
+  <setting id="videoplayer.adjustrefreshrate">2</setting>
+  <setting id="audiooutput.audiodevice">ALSA:hdmi:CARD=HDMI,DEV=0|HDA ATI</setting>
+  <setting id="audiooutput.passthroughdevice">ALSA:hdmi:CARD=HDMI,DEV=0|HDA ATI</setting>
+  <setting id="audiooutput.passthrough">true</setting>
+  <setting id="audiooutput.ac3transcode">false</setting>
+  <setting id="services.esenabled">true</setting>
+  <setting id="services.esallinterfaces">false</setting>
+  <setting id="services.esport">19777</setting>
+  <setting id="services.esportrange">1</setting>
+</settings>
+XML
+    fi
+    export VE_KODI_LIBS=$libs
+    exec /usr/bin/python3 -IB "$root/platform/linux/direct-session.py" \
+        /usr/bin/python3 -IB "$root/platform/linux/kodi/control.py" \
+        "$KODI_BIN_HOME/kodi.bin" "$@"
+elif [[ $profile == "$profiles/kodi-tv" && ! -e $settings ]]; then
+    cat > "$settings" <<XML
+<settings version="4">
+  <viewstates />
+  <setting id="lookandfeel.skin">$skin</setting>
+  <resolutions />
+  <setting id="videoscreen.monitor">LG Electronics LG TV SSCR2 (HDMI-1)</setting>
+  <setting id="videoscreen.screenmode">DESKTOP</setting>
+  <setting id="videoscreen.screen">0</setting>
+  <setting id="winsystem.ishdrdisplay">false</setting>
+  <setting id="audiooutput.audiodevice">ALSA:hdmi:CARD=HDMI,DEV=0|HDA ATI</setting>
+  <setting id="audiooutput.passthroughdevice">ALSA:hdmi:CARD=HDMI,DEV=0|HDA ATI</setting>
+  <setting id="audiooutput.passthrough">true</setting>
+  <setting id="audiooutput.ac3transcode">false</setting>
+</settings>
+XML
+elif [[ ${opts[0]} == --windowing=wayland && ! -e $settings ]]; then
+    # Seed a window once. Kodi owns subsequent settings changes.
+    cat > "$settings" <<XML
+<settings version="4">
+  <resolutions />
+  <viewstates />
+  <setting id="lookandfeel.skin">$skin</setting>
+  <setting id="videoscreen.screenmode">WINDOW</setting>
+  <setting id="videoscreen.screen">-1</setting>
+  <setting id="window.width">1280</setting>
+  <setting id="window.height">720</setting>
+  <setting id="audiooutput.ac3transcode">false</setting>
+</settings>
+XML
+fi
+export LD_LIBRARY_PATH=$libs
+exec "$KODI_BIN_HOME/kodi.bin" "${opts[@]}" "$@"

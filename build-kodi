@@ -1,0 +1,87 @@
+#!/usr/bin/env bash
+# Build the Kodi application pinned by our LibreELEC CB1 checkout on Ubuntu.
+set -euo pipefail
+cd "$(dirname "$0")"
+top=$PWD
+revision=${1:-$(cat libreelec.rev)}
+[[ $revision =~ ^[0-9a-f]{40}$ ]] || { echo "Expected a full integration commit" >&2; exit 1; }
+kd=$top/target/$revision
+sys=$kd/sysroot/usr
+arch=$(gcc -dumpmachine)
+lib=$sys/lib/$arch
+prefix=$kd/prefix
+cb=$kd/native
+le=$kd/src/libreelec-CB1
+mkdir -p "$kd"/{build,ffmpeg,logs,native}
+exec 9>"$top/target/build.lock"
+flock 9
+python3 scripts/sources.py "$revision"
+if [[ ! -f $kd/host-ready ]]; then
+    ./platform/linux/kodi/prepare "$kd"
+    touch "$kd/host-ready"
+fi
+export PATH=$kd/tools/swig/data/bin:$sys/bin:$PATH
+export SWIG_LIB=$kd/tools/swig/data/share/swig/4.5.1
+export CMAKE_PREFIX_PATH=$prefix:$sys:$cb
+export PKG_CONFIG_PATH=$prefix/lib/pkgconfig:$lib/pkgconfig:$sys/share/pkgconfig:$cb/lib/pkgconfig
+export LD_LIBRARY_PATH=$prefix/lib:$lib:$sys/lib:$cb/lib
+export LIBRARY_PATH=$lib:$sys/lib
+export CPATH=$prefix/include:$sys/include:$sys/include/$arch:$cb/include
+jobs=${JOBS:-12}
+export JOBS=$jobs
+if [[ ! -f $kd/native-ready ]]; then
+    ./scripts/native "$kd"
+    touch "$kd/native-ready"
+fi
+# Kodi needs libavfilter and shared libraries. Only image encoders are
+# enabled, for artwork and thumbnail caching.
+if [[ ! -f $kd/ffmpeg-ready ]]; then
+    (
+        cd "$kd/ffmpeg"
+        if [[ ! -f ffbuild/config.mak ]]; then
+            "$kd/src/FFmpeg/configure" --prefix="$prefix" \
+                --disable-autodetect --enable-openssl --enable-gpl --enable-version3 \
+                --enable-pic --enable-shared --disable-static --disable-doc --disable-debug \
+                --disable-programs --disable-devices --disable-encoders --enable-encoder=mjpeg,png \
+                --disable-muxers --enable-muxer=spdif,adts,mpegts --enable-libdrm --enable-vaapi \
+                --enable-zlib --enable-bzlib --disable-vulkan
+        fi
+        make -s -j"$jobs"
+        make -s install
+    )
+    touch "$kd/ffmpeg-ready"
+fi
+cmake -S "$kd/src/xbmc" -B "$kd/build" -G Ninja \
+ '-DCORE_COMPILE_OPTIONS=-Werror=missing-field-initializers;-Werror=sign-compare' \
+ -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_FLAGS_RELEASE="-O1 -DNDEBUG -g0 -DCB1_L1L3_BUNDLE_DIR=\\\"$cb/CB1/models/l1l3/data\\\"" -DCMAKE_C_FLAGS_RELEASE="-O2 -DNDEBUG -g0" \
+ -DCORE_PLATFORM_NAME="wayland gbm" -DAPP_RENDER_SYSTEM=gles -DENABLE_DVBRIDGE=ON -DCB1_ENABLE_HDR10_AI=ON \
+ -DDVBRIDGE_SOURCE_DIR="$cb/CB1/src" -DCB1_LIGHTGBM_INCLUDE_DIR="$cb/include" -DCB1_LIGHTGBM_LIBRARY="$cb/lib/lib_lightgbm.so" \
+ -DFFMPEG_PATH="$prefix" -DCMAKE_INSTALL_PREFIX="$kd/install" -DCMAKE_INSTALL_LIBDIR=lib \
+ -DENABLE_INTERNAL_CROSSGUID=OFF -DENABLE_INTERNAL_LIBDVD=OFF -DENABLE_DVDCSS=OFF \
+ -DENABLE_TESTING=OFF -DENABLE_UPNP=OFF -DENABLE_AIRTUNES=OFF -DENABLE_OPTICAL=OFF -DENABLE_CCACHE=OFF \
+ -DENABLE_INTERNAL_SWIG=OFF -DENABLE_PYTHON=ON -DPython3_INCLUDE_DIR="$sys/include/python3.14" -DPython3_LIBRARY=/usr/lib/x86_64-linux-gnu/libpython3.14.so.1.0 \
+ -DENABLE_VAAPI=ON -DENABLE_ALSA=ON -DENABLE_BLURAY=ON -DENABLE_DBUS=ON -DENABLE_XSLT=ON -DENABLE_MICROHTTPD=ON \
+ -DENABLE_MARIADBCLIENT=OFF -DENABLE_MYSQLCLIENT=OFF -DENABLE_LCMS2=OFF -DADDONS_CONFIGURE_AT_STARTUP=OFF
+ninja -C "$kd/build" -j"$jobs"
+cmake --install "$kd/build"
+# The enhanced Player Info and Quick Switch layouts belong to the
+# LibreELEC image overlay, independent of the installed Estuary skin.
+overlay=$le/projects/Generic/filesystem/usr/share/kodi
+home=$kd/install/share/kodi
+cp -a "$overlay/media/." "$home/media/"
+cp -a "$overlay/system/cb1" "$home/system/"
+bin=$kd/install/lib/kodi/kodi.bin
+mkdir -p "$kd/install/lib/kodi/addons"
+ldd "$bin" >"$kd/logs/linked"
+if grep 'not found' "$kd/logs/linked"; then exit 1; fi
+grep -F "$prefix/lib/libavcodec" "$kd/logs/linked"
+grep -F "$cb/lib/libplacebo" "$kd/logs/linked"
+test -f "$home/addons/skin.estuary/addon.xml"
+test -f "$home/media/cb1/DialogPlayerProcessInfo.xml"
+cp "$kd/src/xbmc/tools/EventClients/lib/python/xbmcclient.py" "$kd/install/lib/kodi/"
+"$bin" --version
+grep -aqF 'KODI_DRM_LEASE_FD' "$bin"
+git -C "$kd/src/xbmc" rev-parse HEAD > "$kd/kodi.rev"
+git -C "$kd/src/xbmc" diff --binary HEAD > "$kd/kodi-local.diff"
+touch "$kd/ready"
+echo "Built $revision"

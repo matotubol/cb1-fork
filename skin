@@ -1,0 +1,70 @@
+#!/usr/bin/env python3
+"""Build a native startup skin over the selected Kodi build's Estuary."""
+from pathlib import Path
+import argparse
+import re
+import shutil
+import xml.etree.ElementTree as ET
+import zipfile
+
+root = Path(__file__).resolve().parent
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument('--revision', default=(root / 'libreelec.rev').read_text().strip())
+parser.add_argument('--stage', action='store_true', help='prepare a local preview only')
+args = parser.parse_args()
+if not re.fullmatch('[a-f0-9]{40}', args.revision):
+    parser.error('Invalid build revision')
+build = root / 'target' / args.revision
+home = build / 'install/share/kodi'
+skin_id = 'skin.videoengine'
+overrides = root / 'addons' / skin_id
+base = home / 'addons/skin.estuary'
+preview = build / 'skin-home'
+dest = preview / 'addons' / skin_id
+if not (base / 'addon.xml').is_file():
+    parser.error('Build the selected Kodi version first with ./build-kodi')
+for xml in overrides.rglob('*.xml'):
+    ET.parse(xml)
+
+# Keep the preview independent of the installed stock Kodi resources.
+for subdir in ('', 'system', 'addons'):
+    here = preview / subdir
+    here.mkdir(parents=True, exist_ok=True)
+    for entry in (home / subdir).iterdir():
+        link = here / entry.name
+        if entry.name in {'system', 'addons', 'addon-manifest.xml', skin_id} or link.exists():
+            continue
+        link.symlink_to(entry)
+manifest = ET.parse(home / 'system/addon-manifest.xml')
+ET.SubElement(manifest.getroot(), 'addon').text = skin_id
+manifest.write(preview / 'system/addon-manifest.xml', encoding='utf-8', xml_declaration=True)
+if dest.exists():
+    shutil.rmtree(dest)
+shutil.copytree(base, dest)
+addon = ET.parse(dest / 'addon.xml')
+desc = addon.getroot()
+desc.set('id', skin_id)
+desc.set('name', 'VideoEngine')
+desc.set('version', '0.1.0')
+desc.set('provider-name', 'VideoEngine · based on Estuary by Team Kodi')
+meta = desc.find("./extension[@point='xbmc.addon.metadata']")
+for item in list(meta):
+    if item.tag not in ('license', 'platform', 'source'):
+        meta.remove(item)
+ET.SubElement(meta, 'summary', lang='en_GB').text = 'VideoEngine home with Kodi playback and settings'
+ET.SubElement(meta, 'description', lang='en_GB').text = 'Native home screen based on Estuary by phil65 and Team Kodi.'
+addon.write(dest / 'addon.xml', encoding='utf-8', xml_declaration=True)
+for path in overrides.rglob('*'):
+    if not path.is_file() or path.name.startswith('.') or path.is_symlink():
+        continue
+    output = dest / path.relative_to(overrides)
+    output.parent.mkdir(exist_ok=True, parents=True)
+    output.unlink(missing_ok=True)
+    output.symlink_to(path)
+if not args.stage:
+    package = build / f"{skin_id}-{desc.get('version')}.zip"
+    with zipfile.ZipFile(package, 'w', compression=zipfile.ZIP_DEFLATED) as z:
+        for path in sorted(dest.rglob('*')):
+            if path.is_file():
+                z.write(path, path.relative_to(dest.parent))
+    print(package)
