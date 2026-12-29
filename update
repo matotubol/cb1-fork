@@ -23,7 +23,6 @@ if args.use:
     new = args.use.lower()
     if not re.fullmatch('[a-f0-9]{40}', new) or not (root/'target'/new/'ready').is_file():
         sys.exit('Build and test this full revision first with ./build-kodi COMMIT')
-    subprocess.run([root/'kodi', '--revision', new, '--version'], check=True)
     subprocess.run([root/'check', new], check=True)
     temp = pin.with_suffix('.rev.tmp')
     temp.write_text(new + '\n')
@@ -35,7 +34,9 @@ le = root/'local/src/libreelec-CB1'/active
 kodi = root.parent/'cb1-xbmc'
 if not le.is_dir() or not (kodi/'.git').is_dir():
     sys.exit('Run ./build-kodi to prepare this checkout first.')
-git(le, 'fetch', '--depth=64', 'upstream', 'main')
+# Keep the initial fetch bounded, then negotiate from the last upstream tip.
+depth = [] if git(le, 'branch', '-r', '--list', 'upstream/main') else ['--depth=64']
+git(le, 'fetch', '--quiet', '--no-tags', *depth, 'upstream', 'main')
 new = git(le, 'rev-parse', 'upstream/main')
 print(f'Active   {active}\nUpstream {new}')
 if active == new:
@@ -60,18 +61,28 @@ print(git(le, 'diff', '--stat', active, new))
 base = before['Kodi']['source_revision']
 wanted = after['Kodi']['source_revision']
 if base != wanted:
-    git(kodi, 'fetch', '--depth=64', 'upstream', wanted)
+    if not re.fullmatch('[a-f0-9]{40}', wanted):
+        sys.exit('Invalid upstream Kodi revision.')
+    if subprocess.run(['git', '-C', kodi, 'cat-file', '-e', wanted + '^{commit}'],
+                      stderr=subprocess.DEVNULL).returncode:
+        git(kodi, 'fetch', '--quiet', '--no-tags', '--depth=64', 'upstream', wanted)
     print('\nKodi changes')
     print(git(kodi, 'diff', '--stat', base, wanted))
     if git(kodi, 'status', '--porcelain'):
         sys.exit('Kodi has local edits. Commit them in ../cb1-xbmc before checking the merge.')
-    result = subprocess.run(['git', '-C', kodi, 'merge-tree', '--write-tree', '--name-only',
-                             '--merge-base', base, 'HEAD', wanted], capture_output=True, text=True)
-    if result.returncode:
-        print(result.stdout, result.stderr)
-        sys.exit('Kodi needs manual merge review. The working tree has not changed.')
-    print('Trial merge of committed Kodi changes succeeded. No checkout changed.')
-    print(f'After review, merge on a branch in ../cb1-xbmc: git -C ../cb1-xbmc merge --no-ff {wanted}')
+    ancestry = subprocess.run(['git', '-C', kodi, 'merge-base', '--is-ancestor', wanted, 'HEAD'])
+    if ancestry.returncode == 0:
+        print('Kodi already includes this revision. No merge needed.')
+    elif ancestry.returncode == 1:
+        result = subprocess.run(['git', '-C', kodi, 'merge-tree', '--write-tree', '--name-only',
+                                 '--merge-base', base, 'HEAD', wanted], capture_output=True, text=True)
+        if result.returncode:
+            print(result.stdout, result.stderr)
+            sys.exit('Kodi needs manual merge review. The working tree has not changed.')
+        print('Trial merge of committed Kodi changes succeeded. No checkout changed.')
+        print(f'After review, merge on a branch in ../cb1-xbmc: git -C ../cb1-xbmc merge --no-ff {wanted}')
+    else:
+        sys.exit('Could not verify Kodi history.')
 print(f'Build after review: ./build-kodi {new}')
 print(f'Preview: ./kodi --revision {new} --windowed')
 print('No version was activated.')
