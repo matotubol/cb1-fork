@@ -1,0 +1,85 @@
+diff --git a/xbmc/cores/VideoPlayer/VideoRenderers/CMakeLists.txt b/xbmc/cores/VideoPlayer/VideoRenderers/CMakeLists.txt
+index a1cb482..6daae70 100644
+--- a/xbmc/cores/VideoPlayer/VideoRenderers/CMakeLists.txt
++++ b/xbmc/cores/VideoPlayer/VideoRenderers/CMakeLists.txt
+@@ -60,6 +60,10 @@ if(ENABLE_DVBRIDGE)
+   file(READ "${DVBRIDGE_SOURCE_DIR}/pack_gles300.frag" DVBRIDGE_FRAGMENT_SOURCE)
+   configure_file(DVBridgeShaders.h.in DVBridgeShaders.h @ONLY)
+   list(APPEND SOURCES DVBridgeGLES.cpp ExternalUpscaler.cpp)
++  if(CB1_LOCAL_UPSCALERS)
++    set_property(SOURCE ExternalUpscaler.cpp APPEND PROPERTY COMPILE_DEFINITIONS
++                 CB1_LOCAL_UPSCALERS="${CB1_LOCAL_UPSCALERS}")
++  endif()
+   list(APPEND HEADERS DVBridgeGLES.h ExternalUpscaler.h)
+   if(TARGET ${APP_NAME_LC}::OpenGLES)
+     list(APPEND SOURCES NativeToneCurve.cpp NativeStudioPeak.cpp P20GLESRenderer.cpp)
+diff --git a/xbmc/cores/VideoPlayer/VideoRenderers/ExternalUpscaler.cpp b/xbmc/cores/VideoPlayer/VideoRenderers/ExternalUpscaler.cpp
+index c147e40..82912fb 100644
+--- a/xbmc/cores/VideoPlayer/VideoRenderers/ExternalUpscaler.cpp
++++ b/xbmc/cores/VideoPlayer/VideoRenderers/ExternalUpscaler.cpp
+@@ -19,10 +19,25 @@ namespace KODI::VIDEO::UPSCALER
+ {
+ namespace
+ {
+-constexpr auto ROOT = "/usr/share/cb1/external-upscalers";
+-constexpr auto MANIFEST = "/usr/share/cb1/external-upscalers/manifest.json";
+-constexpr auto MODELS_MANIFEST = "/usr/share/cb1/external-upscalers/models/manifest.json";
+-constexpr auto SPECIALIZER = "/usr/share/cb1/external-upscalers/specialize.py";
++// A developer build may carry its own private, fixed bundle alongside Kodi.
++// The system installation still requires root-owned files.
++#ifdef CB1_LOCAL_UPSCALERS
++#define CB1_BUNDLE CB1_LOCAL_UPSCALERS
++bool TrustedOwner(uid_t owner)
++{
++  return owner != 0 && owner == getuid() && owner == geteuid() && getgid() == getegid();
++}
++#else
++#define CB1_BUNDLE "/usr/share/cb1"
++constexpr bool TrustedOwner(uid_t owner)
++{
++  return owner == 0;
++}
++#endif
++constexpr auto ROOT = CB1_BUNDLE "/external-upscalers";
++constexpr auto MANIFEST = CB1_BUNDLE "/external-upscalers/manifest.json";
++constexpr auto MODELS_MANIFEST = CB1_BUNDLE "/external-upscalers/models/manifest.json";
++constexpr auto SPECIALIZER = CB1_BUNDLE "/external-upscalers/specialize.py";
+ constexpr auto PYTHON = "/usr/bin/python3";
+ constexpr size_t MAX_SHADER_BYTES = 1024 * 1024;
+ constexpr size_t MAX_MANIFEST_BYTES = 16 * 1024;
+@@ -31,7 +46,7 @@ bool Trusted(const char* path, bool directory)
+ {
+   struct stat st{};
+   return lstat(path, &st) == 0 && (directory ? S_ISDIR(st.st_mode) : S_ISREG(st.st_mode)) &&
+-         st.st_uid == 0 && !(st.st_mode & (S_IWGRP | S_IWOTH));
++         TrustedOwner(st.st_uid) && !(st.st_mode & (S_IWGRP | S_IWOTH));
+ }
+ 
+ struct Slot
+@@ -48,7 +63,7 @@ CVariant ReadManifest(const char* path)
+     return {};
+   struct stat st{};
+   std::string text;
+-  if (fstat(fd, &st) == 0 && S_ISREG(st.st_mode) && st.st_uid == 0 &&
++  if (fstat(fd, &st) == 0 && S_ISREG(st.st_mode) && TrustedOwner(st.st_uid) &&
+       !(st.st_mode & (S_IWGRP | S_IWOTH)) && st.st_size > 0 &&
+       static_cast<uint64_t>(st.st_size) <= MAX_MANIFEST_BYTES)
+   {
+@@ -73,7 +88,7 @@ CVariant ReadManifest(const char* path)
+ 
+ Slots LoadManifest()
+ {
+-  if (!Trusted("/usr/share/cb1", true) || !Trusted(ROOT, true) ||
++  if (!Trusted(CB1_BUNDLE, true) || !Trusted(ROOT, true) ||
+       !Trusted(SPECIALIZER, false) || access(PYTHON, X_OK) != 0)
+     return {};
+   const auto json = ReadManifest(MANIFEST);
+@@ -234,7 +249,7 @@ std::string ExternalNScaleVersion(int method)
+   const auto label = ExternalLabel(method);
+   const char* profile = label == "CB1 NScale" ? "nscale" :
+       label == "CB1 NScale Fast" ? "nscale-fast" : nullptr;
+-  if (!profile || !Trusted("/usr/share/cb1/external-upscalers/models", true))
++  if (!profile || !Trusted(CB1_BUNDLE "/external-upscalers/models", true))
+     return {};
+ 
+   static const CVariant manifest = ReadManifest(MODELS_MANIFEST);

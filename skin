@@ -112,6 +112,10 @@ for path in (home / 'system/keymaps').rglob('*.xml'):
             elif action in ('toggledebug', 'reloadskin()', 'playlist',
                             'runscript(script.globalsearch)', 'updatelibrary(video)'):
                 button.text = 'noop'
+    if path.name == 'keyboard.xml':
+        keys = keymap.find('FullscreenVideo/keyboard')
+        if keys is not None and keys.find('u') is None:
+            ET.SubElement(keys, 'u').text = 'PlaybackModeMenu'
     stage(preview / path.relative_to(home), keymap)
 
 # Drop obsolete generated maps on upgrades. User keymaps live in the profile.

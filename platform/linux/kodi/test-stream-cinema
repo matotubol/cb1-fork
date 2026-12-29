@@ -185,16 +185,20 @@ def test(data, env, signed_in):
             key('space')
             until(lambda: rpc('Player.GetProperties', playerid=1, properties=['speed'])
                   ['speed'] == speed)
-        for name, dialog in [('o', 10116), ('l', 12302)]:
+        for name, dialog in [('o', 10116), ('l', 12302), ('u', 12000)]:
             key(name)
             window(dialog)
+            if name == 'u':
+                time.sleep(0.3)
+                key('right')
+                wait('Window(12000).Property(CB1.SwitchUpscalers)', 'true')
             key('backspace')
             window(12005)
         key('x')
         until(lambda: rpc('Player.GetActivePlayers') == [])
         window(10000)
         focus(101)
-        print('HP remote navigation, settings, pause/resume, Player Info, subtitle picker and stop passed.')
+        print('HP remote navigation, settings, pause/resume, Player Info, subtitle picker, Quick Switch and stop passed.')
 
     def settings_round_trip(previous):
         press('Up')
@@ -240,6 +244,10 @@ def test(data, env, signed_in):
                 raise RuntimeError(f'Test {protocol} socket does not belong to this Kodi process')
         # Fail before sending any navigation keys if Kodi ignored the mute.
         assert rpc('Settings.GetSettingValue', setting='audiooutput.guisoundmode')['value'] == 0
+        settings = rpc('Settings.GetSettings', level='expert')['settings']
+        default = next(s for s in settings if s['id'] == 'videoplayer.upscalerdefault')
+        labels = {opt['value']: opt['label'] for opt in default['options']}
+        assert labels[23] == 'CB1 NScale' and labels[24] == 'CB1 NScale Fast'
         # Check the real binary retained the launcher's lock across exec.
         with (data / 'stream-cinema.launch.lock').open() as lock:
             try:

@@ -20,6 +20,10 @@ For the dedicated TV setup, run `./kodi`. This requires the patched AMD
 kernel and a second monitor for the remote. Press **Ctrl+Q** in the remote
 or run `./kodi --quit` to return the TV to the desktop.
 
+During playback, press **U** for Quick Switch and move right to **Upscalers**.
+For a saved 720p preference, go to **Settings → Player → Videos → Upscalers**
+and choose **By resolution → Below 1080p**.
+
 ## Development
 
 - Edit [Home.xml](addons/skin.stream-cinema/xml/Home.xml) and
@@ -39,3 +43,7 @@ The skin builds on Estuary by phil65 and Team Kodi (GPL-2.0 code,
 CC BY-SA 4.0 artwork). See the [skin notice](addons/skin.stream-cinema/NOTICE.txt),
 [client credits](crates/ve-stream-cinema/README.md) and
 [test artwork attribution](fixtures/README.md).
+
+[CB1 NScale and NScale Fast](https://github.com/CroqueMr/CB1-NScale/tree/v1.0)
+were developed by CroqueMr (© 2026). The build fetches the
+[CC BY-ND 4.0](https://creativecommons.org/licenses/by-nd/4.0/) shaders separately.

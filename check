@@ -15,12 +15,21 @@ export TMPDIR="$PWD/target"
 cargo test --workspace --locked
 zip=$(./skin --revision "$rev")
 python3 - "$zip" "$rev" <<'PY'
+import subprocess
 import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
 from zipfile import ZipFile
 
 build = Path('target') / sys.argv[2]
+bundle = build / 'nscale/external-upscalers'
+for method, profile in ((23, 'nscale'), (24, 'nscale-fast')):
+    for signal, domain in ((0, 'sdr'), (1, 'hdr10')):
+        cmd = ['/usr/bin/python3', '-I', '-B', bundle / 'specialize.py', str(method), str(signal),
+               '1280', '720', '3840', '2160', '0', '0', '1280', '720', '16384', '134217728']
+        shader = subprocess.check_output(cmd, timeout=2)
+        assert shader == (bundle / 'models' / profile / '720p' / f'{domain}.glsl').read_bytes()
+print('NScale and NScale Fast 720p to 4K specialization verified')
 base = build / 'install/share/kodi/addons/skin.estuary'
 with ZipFile(sys.argv[1]) as archive:
     assert not archive.testzip()

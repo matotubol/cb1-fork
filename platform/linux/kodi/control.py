@@ -65,7 +65,7 @@ def main():
 
     keys.connect("key-pressed", key_pressed)
     for row in [[("←", "left"), ("↑", "up"), ("OK", "enter"), ("↓", "down"), ("→", "right")],
-                [("Späť", "backspace"), ("Prehrať / Pauza", "space")],
+                [("Späť", "backspace"), ("Prehrať / Pauza", "space"), ("Quick Switch · U", "u")],
                 [("Stop · X", "x"), ("Info · O", "o"), ("Titulky · L", "l"),
                  ("Nastavenia Kodi · Alt+S", "setup")]]:
         buttons = Gtk.Box(spacing=6)

@@ -16,6 +16,7 @@ mkdir -p "$kd"/{build,ffmpeg,logs,native}
 exec 9>"$top/target/build.lock"
 flock 9
 python3 scripts/sources.py "$revision"
+python3 -B scripts/nscale.py "$kd"
 if [[ ! -f $kd/host-ready ]]; then
     ./platform/linux/kodi/prepare "$kd"
     touch "$kd/host-ready"
@@ -55,7 +56,7 @@ cmake -S "$kd/src/xbmc" -B "$kd/build" -G Ninja \
  '-DCORE_COMPILE_OPTIONS=-Werror=missing-field-initializers;-Werror=sign-compare' \
  -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_FLAGS_RELEASE="-O1 -DNDEBUG -g0 -DCB1_L1L3_BUNDLE_DIR=\\\"$cb/CB1/models/l1l3/data\\\"" -DCMAKE_C_FLAGS_RELEASE="-O2 -DNDEBUG -g0" \
  -DCORE_PLATFORM_NAME="wayland gbm" -DAPP_RENDER_SYSTEM=gles -DENABLE_DVBRIDGE=ON -DCB1_ENABLE_HDR10_AI=ON \
- -DDVBRIDGE_SOURCE_DIR="$cb/CB1/src" -DCB1_LIGHTGBM_INCLUDE_DIR="$cb/include" -DCB1_LIGHTGBM_LIBRARY="$cb/lib/lib_lightgbm.so" \
+ -DCB1_LOCAL_UPSCALERS="$kd/nscale" -DDVBRIDGE_SOURCE_DIR="$cb/CB1/src" -DCB1_LIGHTGBM_INCLUDE_DIR="$cb/include" -DCB1_LIGHTGBM_LIBRARY="$cb/lib/lib_lightgbm.so" \
  -DFFMPEG_PATH="$prefix" -DCMAKE_INSTALL_PREFIX="$kd/install" -DCMAKE_INSTALL_LIBDIR=lib \
  -DENABLE_INTERNAL_CROSSGUID=OFF -DENABLE_INTERNAL_LIBDVD=OFF -DENABLE_DVDCSS=OFF \
  -DENABLE_TESTING=OFF -DENABLE_UPNP=OFF -DENABLE_AIRTUNES=OFF -DENABLE_OPTICAL=OFF -DENABLE_CCACHE=OFF \
