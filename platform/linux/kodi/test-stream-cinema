@@ -148,7 +148,7 @@ def test(data, env, signed_in):
 
         for name, control in [('down', 102), ('up', 101), ('up', 901),
                               ('right', 900), ('left', 901), ('enter', 9000),
-                              ('backspace', 901), ('down', 101), ('f4', 9000),
+                              ('backspace', 901), ('down', 101), ('setup', 9000),
                               ('backspace', 101)]:
             key(name)
             focus(control)
@@ -169,16 +169,16 @@ def test(data, env, signed_in):
             key('space')
             until(lambda: rpc('Player.GetProperties', playerid=1, properties=['speed'])
                   ['speed'] == speed)
-        for name, dialog in [('f2', 10116), ('f3', 12302)]:
+        for name, dialog in [('o', 10116), ('l', 12302)]:
             key(name)
             window(dialog)
             key('backspace')
             window(12005)
-        key('f1')
+        key('x')
         until(lambda: rpc('Player.GetActivePlayers') == [])
         window(10000)
         focus(101)
-        print('Flirc navigation, settings, pause/resume, Player Info, subtitle picker and stop passed.')
+        print('HP remote navigation, settings, pause/resume, Player Info, subtitle picker and stop passed.')
 
     def settings_round_trip(previous):
         press('Up')

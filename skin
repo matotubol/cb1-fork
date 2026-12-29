@@ -114,9 +114,10 @@ for path in (home / 'system/keymaps').rglob('*.xml'):
                 button.text = 'noop'
     stage(preview / path.relative_to(home), keymap)
 
-# The same standalone keyboard map can be installed in LibreELEC's userdata.
-flirc = root / 'platform/linux/kodi/stream-cinema-flirc.xml'
-stage(preview / 'system/keymaps' / flirc.name, ET.parse(flirc).getroot())
+# Drop obsolete generated maps on upgrades. User keymaps live in the profile.
+for path in (preview / 'system/keymaps').glob('stream-cinema-*.xml'):
+    if path not in staged:
+        path.unlink()
 
 desc = ET.parse(base / 'addon.xml').getroot()
 desc.set('id', skin_id)

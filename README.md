@@ -59,7 +59,9 @@ Append a local movie path to play it. Keep receiver volume low when
 testing passthrough. The lease launcher expects the patched AMD kernel,
 the LG TV SSCR2 on HDMI-1 and a second monitor in extended mode. It
 temporarily removes the LG from GNOME. Focus the remote window to control
-Kodi with arrows, Enter, Space, Backspace, O or X. Close that window or use **Ctrl+Q** in the remote
+Kodi with the arrows, Enter and Backspace. During playback, use **Space**
+to pause or resume, **O** for CB1 Player Information, **L** to select a
+subtitle track and **X** to stop. Close that window or use **Ctrl+Q** in the remote
 to restore the desktop. On Home, use the power icon or **S** and choose
 **Ukončiť aplikáciu** to quit without powering off the computer. If a menu gets stuck, run `./kodi --quit`.
 It signals the leased Kodi player first, or a single running desktop
@@ -70,44 +72,6 @@ Each display mode keeps its Kodi settings in `local/kodi*`. The profile's
 `temp/kodi.log` is private. The leased profile uses the loopback Kodi
 event server on UDP 19777. The remote uses GTK 4 and the installed
 build's Kodi event client.
-
-## Flirc USB infrared remote
-
-The receiver emulates a keyboard. For the LG MR23GA, keep the KPN Universal
-Control profile selected on the PC's HDMI input. Point the remote at the
-receiver. A camera flash confirms IR activity, but each button still needs
-a distinct code that Flirc can learn.
-
-| Remote | Keyboard | Kodi |
-| --- | --- | --- |
-| Arrows | Arrow keys | Navigate |
-| Wheel click / OK | Return | Select or show playback controls |
-| Back | Backspace | Native Back, or delete in the keyboard dialog |
-| Play/Pause | Space | Pause or resume |
-| Red | F1 | Stop |
-| Green | F2 | CB1 Player Information |
-| Yellow | F3 | Select a subtitle track |
-| Blue | F4 | Kodi settings |
-
-Run `./flirc` to see the mapping. With the receiver plugged into the PC,
-close the Flirc app and run `./flirc --learn`. The command saves the
-previous receiver configuration under `local/flirc/` before recording.
-Use Enter on your physical keyboard at each prompt, then tap the requested
-remote button once. Use **s** to skip unavailable buttons, or choose any
-unused button that sends a distinct code. To train just the colors, run
-`./flirc --learn red green yellow blue`. Leave TV power and volume alone.
-
-On a fresh checkout, install [Flirc's Linux utility](https://flirc.tv/pages/flirc-usb-linux-downloads)
-and follow its USB permissions instructions. The helper uses `flirc_util`
-on PATH or the verified Linux x86-64 3.27.19 executable in
-`target/flirc/flirc_util`. You can also use the Flirc GUI's full keyboard
-layout and the table above. No programming utility runs during playback.
-
-Keep the HP remote window focused during a TV lease. In windowed mode,
-focus Stream Cinema itself. The launcher stages the [Kodi keymap](platform/linux/kodi/stream-cinema-flirc.xml)
-automatically. For a separate LibreELEC CB1 installation, put that XML
-in `/storage/.kodi/userdata/keymaps/` and restart Kodi. Learned buttons
-travel with the receiver. Another remote or TV profile may need retraining.
 
 ## Kodi settings
 

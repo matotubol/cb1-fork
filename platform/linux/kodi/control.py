@@ -58,8 +58,7 @@ def main():
                "page_down": "pagedown", "escape": "escape"}.get(key, key)
         if key and (len(key) == 1 or key in {
                 "up", "down", "left", "right", "space", "enter", "backspace",
-                "escape", "pageup", "pagedown", "tab", "home", "end", "delete",
-                "f1", "f2", "f3", "f4"}):
+                "escape", "pageup", "pagedown", "tab", "home", "end", "delete"}):
             send(key)
             return True
         return False
@@ -67,8 +66,8 @@ def main():
     keys.connect("key-pressed", key_pressed)
     for row in [[("←", "left"), ("↑", "up"), ("OK", "enter"), ("↓", "down"), ("→", "right")],
                 [("Späť", "backspace"), ("Prehrať / Pauza", "space")],
-                [("Stop · F1", "f1"), ("Info · F2", "f2"), ("Titulky · F3", "f3"),
-                 ("Nastavenia Kodi · F4", "f4")]]:
+                [("Stop · X", "x"), ("Info · O", "o"), ("Titulky · L", "l"),
+                 ("Nastavenia Kodi · Alt+S", "setup")]]:
         buttons = Gtk.Box(spacing=6)
         for label, key in row:
             button = Gtk.Button(label=label, hexpand=True)

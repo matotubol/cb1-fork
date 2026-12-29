@@ -35,10 +35,12 @@ home = build / 'stream-home'
 keys = ET.parse(home / 'system/keymaps/keyboard.xml')
 for key in ('setup', 's[@mod="alt"]'):
     assert keys.findtext('global/keyboard/' + key) == 'ActivateWindow(Settings)'
-remote = ET.parse(home / 'system/keymaps/stream-cinema-flirc.xml')
-for index, action in enumerate(('Stop', 'PlayerProcessInfo', 'DialogSelectSubtitle',
-                                'ActivateWindow(Settings)'), start=1):
-    assert remote.findtext(f'global/keyboard/f{index}') == action
+
+def keymaps(folder):
+    return {path.relative_to(folder) for path in (folder / 'system/keymaps').rglob('*.xml')}
+
+
+assert keymaps(home) == keymaps(build / "install/share/kodi")
 manifest = {entry.text for entry in ET.parse(home / 'system/addon-manifest.xml').getroot()}
 assert {'skin.stream-cinema', 'service.stream-cinema'} <= manifest
 assert 'service.xbmc.versioncheck' not in manifest

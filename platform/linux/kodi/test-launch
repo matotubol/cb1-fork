@@ -7,7 +7,7 @@ trap 'rm -rf -- "$dir"' EXIT
 rev=$(cat libreelec.rev)
 kd=$dir/target/$rev
 mkdir -p "$kd/install/lib/kodi" "$dir/platform/linux"
-cp kodi flirc libreelec.rev "$dir"
+cp kodi libreelec.rev "$dir"
 touch "$kd/ready"
 cat > "$dir/skin" <<'STUB'
 #!/usr/bin/env bash
@@ -76,29 +76,3 @@ export VE_KODI_DATA="$dir/custom profile"
 export EXPECTED_DATA="$VE_KODI_DATA/stream-cinema"
 [[ $(./kodi --windowed) == "$window" ]]
 echo 'Stream Cinema launch, profile isolation, queries and movie arguments passed.'
-
-# Run the learning prompts against a fake utility only. Even a disconnected
-# Flirc can report exit status zero, so that must never start recording.
-cat > "$dir/flirc_util" <<'STUB'
-#!/usr/bin/env bash
-set -eu
-case "$1" in
-    saveconfig)
-        if [[ ${UNPLUGGED:-} == yes ]]; then echo "device disconnected"; exit 0; fi
-        echo backup > "$2.fcfg" ;;
-    record)
-        echo "$2" >> recorded
-        echo "Succesfully recorded button" ;;
-    *) exit 1 ;;
-esac
-STUB
-chmod +x flirc_util
-export PATH="$dir:$PATH"
-if UNPLUGGED=yes ./flirc --learn </dev/null >result 2>&1; then exit 1; fi
-grep -q 'No backup saved' result
-test ! -e local/flirc/recorded
-printf '\n\n\n\n\n\n\n\n\n\n\n' | ./flirc --learn >result
-diff -u <(printf '%s\n' up down left right return backspace space F1 F2 F3 F4) local/flirc/recorded
-printf 's\n\nq\n' | ./flirc --learn red green blue >result
-[[ $(tail -1 local/flirc/recorded) == F2 ]]
-echo 'Flirc backup guard and remote learning prompts passed.'
