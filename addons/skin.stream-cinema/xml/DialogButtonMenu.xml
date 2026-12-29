@@ -12,7 +12,7 @@
       <height max="740">auto</height><itemgap>16</itemgap>
       <onup>400</onup><ondown>400</ondown>
       <control type="label">
-        <height>105</height><width>650</width><font>font45_title</font>
+        <height>105</height><width>650</width><font>SCTitle</font>
         <label>Stream Cinema</label><align>center</align>
       </control>
       <control type="button" id="410">

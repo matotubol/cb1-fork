@@ -28,6 +28,11 @@ pub(super) fn title(item: &Item) -> String {
     name.clone()
 }
 
+pub(super) fn key(c: &Client, item: &Item) -> String {
+    URL_SAFE_NO_PAD
+        .encode(c.page_key(item.path.as_deref().unwrap_or(item.title())))
+}
+
 pub(super) fn cards(
     c: &Client,
     items: &[Item],
@@ -35,6 +40,7 @@ pub(super) fn cards(
 ) -> Result<Value> {
     let history = c.history()?;
     let seen = history.seen(items)?;
+    let saved = history.saved(items)?;
     let mut progress = history.resume_points(items)?;
     if let Some(show) = show
         && let Some((index, point)) = history.episode_progress(show, items)?
@@ -67,9 +73,10 @@ pub(super) fn cards(
                 (p.position_ms.saturating_mul(100) / p.duration_ms)
                     .clamp(1, 99)
             });
-        let key = c.page_key(item.path.as_deref().unwrap_or(item.title()));
         let mut row = json!({
-            "key": URL_SAFE_NO_PAD.encode(key),
+            "key": key(c, item),
+            "canBookmark": show.is_none() && item.can_bookmark(),
+            "saved": saved[index],
             "title": title(item), "details": details, "summary": item.summary(),
             "seen": seen[index], "progress": percent,
             "next": item.is_next(), "folder": item.is_folder(),

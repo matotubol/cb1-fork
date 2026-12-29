@@ -1,5 +1,8 @@
 //! All provider links live in the worker. Kodi sends only indices into
 //! the displayed page. A failed open never discards the parent page.
+mod bookmarks;
+mod series;
+
 use super::{
     Command, Tab, cards,
     shelves::{self, Page, Row},
@@ -12,6 +15,7 @@ use serde_json::{Value, json};
 #[derive(Default)]
 pub(super) struct Browser {
     tab: Option<Tab>,
+    search: Search,
     rows: Vec<Row>,
     row: usize,
     pages: Vec<Page>,
@@ -19,6 +23,14 @@ pub(super) struct Browser {
     choices: Option<Choices>,
     playing: Option<(SearchKind, Item)>,
     handoff: Handoff,
+}
+
+#[derive(Default)]
+struct Search {
+    query: String,
+    series: bool,
+    // Move the result page here while another tab is active.
+    parked: Option<Page>,
 }
 
 struct Choices {
@@ -37,6 +49,18 @@ impl Browser {
         match cmd {
             Command::Load { tab, row, refresh } => {
                 self.load(c, tab, row, refresh)?
+            }
+            Command::Search { query, series } => {
+                if self.tab != Some(Tab::Search) {
+                    self.load(c, Tab::Search, 0, false)?;
+                }
+                self.search(c, query.trim(), series)?
+            }
+            Command::Collections { key } => {
+                return self.collections(c, &key).map(Some);
+            }
+            Command::Bookmark { key, revision, index, name } => {
+                self.bookmark(c, &key, revision, index, name.as_deref())?
             }
             Command::Current => self.update_history(c)?,
             Command::Preview => {
@@ -62,6 +86,16 @@ impl Browser {
                     .unwrap_or_else(|| json!({}));
                 return Ok(Some(art));
             }
+            Command::ShowPoster => {
+                let art = self
+                    .pages
+                    .last()
+                    .and_then(|page| page.show.as_ref())
+                    .and_then(|item| cards::artwork(c, item, true).ok())
+                    .unwrap_or_else(|| json!({}));
+                return Ok(Some(art));
+            }
+            Command::Season { index } => self.switch_season(c, index)?,
             Command::Open { index } => self.open(c, index)?,
             Command::Refresh { index } => self.refresh(c, index)?,
             Command::Back => {
@@ -103,10 +137,51 @@ impl Browser {
             "heading": page.heading, "selected": page.selected,
             "items": cards::cards(c, &page.items, page.show.as_ref())?,
         });
+        if self.tab == Some(Tab::Search) {
+            view["query"] = json!(self.search.query);
+            view["series"] = json!(self.search.series);
+            view["recent"] = json!(c.history()?.recent_searches()?);
+        }
         if self.tab == Some(Tab::Library) {
             view["collection"] = json!(self.rows[self.row].title());
+            view["collectionCount"] = json!(self.pages[0].items.len());
         }
+        page.describe_series(c, &mut view)?;
         Ok(view)
+    }
+
+    fn is_series(&self) -> bool {
+        self.tab == Some(Tab::Series)
+            || (self.tab == Some(Tab::Search) && self.search.series)
+    }
+
+    fn search(
+        &mut self,
+        c: &mut Client,
+        query: &str,
+        series: bool,
+    ) -> Result<()> {
+        if self.choices.is_some() || query.chars().count() > 100 {
+            return Err(Error::Unsupported);
+        }
+        let (kind, label) = if series {
+            (SearchKind::Series, "Seriály")
+        } else {
+            (SearchKind::Movies, "Filmy")
+        };
+        // Only a successful explicit submission updates private history
+        // and replaces the previous query, including all its Next pages.
+        let items = c.search(kind, query)?;
+        let heading = if query.is_empty() {
+            Row::Search.title().to_owned()
+        } else {
+            c.history()?.remember_search(query)?;
+            format!("{label} · {query}")
+        };
+        self.search.query = query.to_owned();
+        self.search.series = series;
+        self.pages = vec![Page { heading, items, ..Page::default() }];
+        Ok(())
     }
 
     fn load(
@@ -121,6 +196,9 @@ impl Browser {
         let target = rows.get(row).ok_or(Error::LibraryChanged)?;
         let same =
             self.tab == Some(tab) && self.rows.get(self.row) == Some(target);
+        if self.tab == Some(Tab::Search) && tab != Tab::Search {
+            self.search.parked = self.pages.drain(..).next();
+        }
         if !same {
             self.pages = vec![Page {
                 heading: target.title().into(),
@@ -133,6 +211,16 @@ impl Browser {
         self.tab = Some(tab);
         self.row = row;
         self.rows = rows;
+        if tab == Tab::Search {
+            if let Some(page) = self.search.parked.take() {
+                self.pages[0] = page;
+            }
+            if refresh {
+                let query = self.search.query.clone();
+                self.search(c, &query, self.search.series)?;
+            }
+            return Ok(());
+        }
         // Keep the stale page visible if a later refresh fails.
         self.pages[0] = self.rows[row].load(c)?;
         if refresh
@@ -166,6 +254,7 @@ impl Browser {
         if self.choices.is_some() {
             return Err(Error::Unsupported);
         }
+        let series = self.is_series() || self.tab == Some(Tab::Library);
         let page = self.pages.last_mut().ok_or(Error::Unsupported)?;
         let item = page.items.get(index).ok_or(Error::Unsupported)?;
         page.selected = index;
@@ -175,16 +264,24 @@ impl Browser {
             } else {
                 cards::title(item)
             };
-            let show = page
-                .show
-                .clone()
-                .or_else(|| (!item.is_next()).then(|| item.clone()));
             let list = c.series_list(item, false)?;
-            let mut items = list.rows;
+            let mut child =
+                Page { heading, items: list.rows, ..Page::default() };
             if self.tab == Some(Tab::Movies) {
-                items.retain(|i| i.is_video() || i.is_next());
+                child.items.retain(|i| i.is_video() || i.is_next());
             }
-            self.pages.push(Page { heading, items, show, ..Page::default() });
+            if item.is_next() {
+                child.show.clone_from(&page.show);
+                child.seasons.clone_from(&page.seasons);
+                child.season = page.season;
+            } else if series && let Err(error) = child.open_show(c, item) {
+                // A missing first season should not block all the others.
+                if child.show.is_some() && !child.seasons.is_empty() {
+                    self.pages.push(child);
+                }
+                return Err(error);
+            }
+            self.pages.push(child);
             if let Some(error) = list.warning {
                 return Err(error);
             }
@@ -235,6 +332,12 @@ impl Browser {
         let parent = parents.last().ok_or(Error::Unsupported)?;
         let folder =
             parent.items.get(parent.selected).ok_or(Error::Unsupported)?;
+        let next_page = folder.is_next();
+        let folder = if next_page {
+            folder
+        } else {
+            page.seasons.get(page.season).unwrap_or(folder)
+        };
         let list = c.series_list(folder, true)?;
         let mut items = list.rows;
         if self.tab == Some(Tab::Movies) {
@@ -245,11 +348,15 @@ impl Browser {
             .get(index)
             .and_then(|old| items.iter().position(|i| old.same_entry(i)))
             .unwrap_or_else(|| index.min(items.len().saturating_sub(1)));
+        if !next_page && let Some(folder) = page.seasons.get_mut(page.season) {
+            folder.remember_episode_count(&items);
+        }
         page.items = items;
         list.warning.map_or(Ok(()), Err)
     }
 
     fn play(&mut self, c: &mut Client, index: usize) -> Result<Value> {
+        let series = self.is_series();
         let choices = self.choices.as_mut().ok_or(Error::Unsupported)?;
         let stream = choices.sources.get(index).ok_or(Error::Unsupported)?;
         choices.selected = index;
@@ -268,12 +375,11 @@ impl Browser {
         });
         // The worker may still receive a final checkpoint after navigation.
         // Bind it to the selected original, independent of the current row.
-        let kind =
-            if item.show_folder().is_some() || self.tab == Some(Tab::Series) {
-                SearchKind::Series
-            } else {
-                SearchKind::Movies
-            };
+        let kind = if item.show_folder().is_some() || series {
+            SearchKind::Series
+        } else {
+            SearchKind::Movies
+        };
         self.playing = Some((kind, item.clone()));
         self.choices = None;
         Ok(reply)

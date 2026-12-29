@@ -64,6 +64,9 @@ def test(data, env, signed_in):
                     tv_user='fixture', account_key='tv/fixture', ready=True)
         db.execute("INSERT INTO profile VALUES('auth',?)", (json.dumps(auth).encode(),))
         menu = {'/': {'menu': []}}
+        show = dict(type='dir', title='Polárna žiara', url='/FGet/1',
+                    info=dict(year=2025, plot='Na tichom ostrove uprostred oceánu odhaľuje mladá '
+                                              'rodina tajomstvo, ktoré zmení ich životy.'))
         for name in ('FMovies', 'FSeries'):
             path = '/' + name
             menu['/']['menu'].append(dict(type='dir', title=name, url=path))
@@ -74,11 +77,24 @@ def test(data, env, signed_in):
                 menu[folder] = dict(menu=[
                     dict(type='video', title='One', url='/Play/1'),
                     dict(type='video', title='Two', url='/Play/2')
-                ] if name == 'FMovies' else [dict(type='dir', title='Show', url='/FGet/1')])
-        menu['/FGet/1'] = dict(menu=[dict(type='dir', title='Season', url='/FGet/1/1',
-                                         info={'season': 1})])
-        menu['/FGet/1/1'] = dict(menu=[dict(type='video', title='Pilot', url='/Play/1/1/1')])
-        for path in ('/Play/2', '/Play/1/1/1'):
+                ] if name == 'FMovies' else [show])
+        menu['/Search/search-movies?id=search-movies&search=Luna'] = dict(menu=[
+            dict(type='video', title='Luna', url='/Play/2')])
+        menu['/Search/search-series?id=search-series&search=Luna'] = dict(menu=[
+            dict(type='dir', title='Luna', url='/FGet/1')])
+        menu['/FGet/1'] = dict(menu=[
+            dict(type='dir', title='Season', url=f'/FGet/1/{n}', info={'season': n})
+            for n in (1, 2)])
+        menu['/FGet/1/1'] = dict(menu=[
+            dict(type='video', title=name, url=f'/Play/1/1/{n}', info=dict(duration=seconds, plot=plot))
+            for n, (name, seconds, plot) in enumerate((
+                ('Pilot', 2580, 'Po dlhej ceste sa priatelia konečne stretnú na ostrove.'),
+                ('Cez prieliv', 2760, 'Staré spomienky ich privedú na stopu nového prípadu.'),
+                ('Za zálivom', 2460, 'V opustenom majáku čaká na skupinu prekvapenie.'),
+                ('Návrat', 2820, 'Posledná loď opúšťa ostrov.'),
+            ), 1)])
+        menu['/FGet/1/2'] = dict(menu=[dict(type='video', title='Return', url='/Play/1/2/1')])
+        for path in ('/Play/2', '/Play/1/1/1', '/Play/1/1/2', '/Play/1/2/1'):
             menu[path] = dict(strms=[
                 dict(provider='kraska', url='/source/a', quality='2160p', vinfo='DV'),
                 dict(provider='kraska', url='/source/b', quality='1080p'),
@@ -265,9 +281,24 @@ def test(data, env, signed_in):
                     wait('Container(312).CurrentItem', '2')
                 else:
                     press()
-                    wait('Container(312).ListItem.Label', 'Séria 01')
+                    focus(330)
+                    wait('Container(330).NumItems', '2')
+                    wait('Container(331).NumItems', '4')
+                    wait('Container(331).ListItem.Label', 'Pilot')
+                    press('Right')
+                    focus(331)
+                    press('Down')
+                    wait('Container(331).ListItem.Label', 'Cez prieliv')
+                    press('Left')
+                    focus(330)
+                    press('Down')
+                    wait('Window(Home).Property(sc.season)', 'Séria 02')
+                    wait('Container(331).ListItem.Label', 'Return')
+                    press('Up')
+                    wait('Window(Home).Property(sc.season)', 'Séria 01')
                     press()
-                    wait('Container(312).ListItem.Label', 'S01E01  ·  Pilot')
+                    focus(331)
+                    wait('Container(331).ListItem.Label', 'Cez prieliv')
                 press()
                 focus(320)
                 wait('Container(320).NumItems', '2')
@@ -275,16 +306,78 @@ def test(data, env, signed_in):
                 press('Down')
                 wait('Container(320).ListItem.Label', '1080p')
                 press('Back')
-                focus(310)
                 if tab == 'series':
+                    focus(331)
+                    wait('Container(331).ListItem.Label', 'Cez prieliv')
                     press('Back')
-                    wait('Container(312).ListItem.Label', 'Séria 01')
+                    focus(330)
                     press('Back')
-                    wait('Container(312).ListItem.Label', 'Show')
+                    focus(310)
+                    wait('Container(312).ListItem.Label', 'Polárna žiara')
                 else:
+                    focus(310)
                     wait('Container(312).ListItem.Label', 'Two')
                 press('Back')
                 focus(301 + i)
+            press('Right')
+            focus(305)
+            wait('Window(Home).Property(sc.tab)', 'search')
+            press('Down')
+            focus(340)
+            press()
+            focus(300)
+            rpc('Input.SendText', text='Luna', done=True)
+            focus(310)
+            wait('Container(312).ListItem.Label', 'Luna')
+            wait('Container(343).NumItems', '1')
+            press('Down')
+            focus(316)
+            press()
+            focus(3)
+            press()
+            focus(310)
+            wait('Container(312).ListItem.Property(saved)', 'yes')
+            press()
+            focus(320)
+            press('Back')
+            focus(310)
+            press('Back')
+            focus(340)
+            press('Right')
+            focus(341)
+            press('Right')
+            focus(342)
+            press()
+            wait('Window(Home).Property(sc.searchSeries)', 'yes')
+            focus(310)
+            press()
+            focus(330)
+            wait('Window(Home).Property(sc.showTitle)', 'Luna')
+            press('Back')
+            focus(310)
+            press('Up')
+            focus(343)
+            press()
+            focus(310)
+            press('Back')
+            focus(340)
+            press('Back')
+            focus(305)
+            press('Left')
+            focus(303)
+            wait('Window(Home).Property(sc.tab)', 'library')
+            wait('Container(312).ListItem.Label', 'Luna')
+            press('Down')
+            focus(310)
+            press('Left')
+            focus(316)
+            press()
+            focus(3)
+            press()
+            focus(311)
+            wait('Container(312).NumItems', '0')
+            press('Back')
+            focus(303)
             press('Back')
             focus(200)
         else:
@@ -337,4 +430,4 @@ with tempfile.TemporaryDirectory(dir=target) as folder:
         until((tmp / 'sc-display').is_socket)
         test(tmp / 'login', env, False)
         test(tmp / 'catalog', env, True)
-print('Headless Kodi login, masked input, throttling, profiles, shelves, series, source selection, CB1 settings and clean exit passed.')
+print('Headless Kodi login, masked input, throttling, profiles, shelves, search, seasons, episodes, source selection, CB1 settings and clean exit passed.')

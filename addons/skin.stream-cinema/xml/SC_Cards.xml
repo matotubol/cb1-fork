@@ -9,12 +9,12 @@
     </control>
     <control type="image">
       <left>8</left><top>8</top><width>688</width><height>387</height>
-      <texture diffuse="sc/hero.png" colordiffuse="CCFFFFFF">$INFO[Window(Home).Property(sc.wash)]</texture>
+      <texture diffuse="sc/hero.png" colordiffuse="A0FFFFFF">$VAR[SC_Backdrop]</texture>
       <fadetime>180</fadetime>
     </control>
     <control type="label">
       <left>52</left><top>8</top><width>600</width><height>387</height>
-      <align>center</align><aligny>center</aligny><font>font36_title</font>
+      <align>center</align><aligny>center</aligny><font>SCHeading</font>
       <label>$INFO[ListItem.Label]</label><visible>String.IsEmpty(ListItem.Art(poster))</visible>
     </control>
     <control type="image">
@@ -28,7 +28,7 @@
       <info>ListItem.Property(progress)</info>
       <texturebg colordiffuse="72FFFFFF">colors/white.png</texturebg>
       <overlaytexture />
-      <midtexture colordiffuse="FFFF432D">colors/white.png</midtexture>
+      <midtexture colordiffuse="SCAccent">colors/white.png</midtexture>
     </control>
     <control type="image">
       <visible>!String.IsEmpty(ListItem.Property(seen))</visible>
@@ -49,7 +49,7 @@
     <control type="label">
       <visible>String.IsEmpty(ListItem.Art(poster))</visible>
       <left>26</left><top>8</top><width>212</width><height>387</height>
-      <align>center</align><aligny>center</aligny><font>font25_title</font>
+      <align>center</align><aligny>center</aligny><font>SCLabel</font>
       <textcolor>FFCCD1D9</textcolor><label>$INFO[ListItem.Label]</label>
     </control>
     <control type="image">
@@ -63,7 +63,7 @@
       <info>ListItem.Property(progress)</info>
       <texturebg colordiffuse="72FFFFFF">colors/white.png</texturebg>
       <overlaytexture />
-      <midtexture colordiffuse="FFFF432D">colors/white.png</midtexture>
+      <midtexture colordiffuse="SCAccent">colors/white.png</midtexture>
     </control>
     <control type="image">
       <visible>!String.IsEmpty(ListItem.Property(seen))</visible>
@@ -84,7 +84,7 @@
     </control>
     <control type="label">
       <left>24</left><top>32</top><width>232</width><height>60</height>
-      <font>font12</font><textcolor>FFB7BAC0</textcolor><label>$INFO[ListItem.Label]</label>
+      <font>SCMeta</font><textcolor>FFB7BAC0</textcolor><label>$INFO[ListItem.Label]</label>
     </control>
     <control type="image">
       <left>8</left><top>4</top><width>264</width><height>390</height>
@@ -96,12 +96,12 @@
     <definition>
       <control type="label">
         <left>36</left><width>420</width><height>84</height><aligny>center</aligny>
-        <label>$INFO[ListItem.Label]</label><font>font30_title</font>
+        <label>$INFO[ListItem.Label]</label><font>SCButton</font>
         <textcolor>$PARAM[color]</textcolor>
       </control>
       <control type="label">
         <left>472</left><width>674</width><height>84</height><aligny>center</aligny><align>right</align>
-        <label>$INFO[ListItem.Label2]</label><font>font12</font><textcolor>$PARAM[color]</textcolor>
+        <label>$INFO[ListItem.Label2]</label><font>SCMeta</font><textcolor>$PARAM[color]</textcolor>
       </control>
     </definition>
   </include>

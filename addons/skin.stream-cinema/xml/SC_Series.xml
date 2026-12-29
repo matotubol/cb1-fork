@@ -1,0 +1,199 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<includes>
+  <include name="SC_Series">
+    <control type="group">
+      <visible>!String.IsEmpty(Window(Home).Property(sc.split))</visible>
+      <include>SC_Enter</include>
+      <control type="image">
+        <visible>!String.IsEmpty(Window(Home).Property(sc.showPoster))</visible>
+        <include>FullScreenDimensions</include><aspectratio>scale</aspectratio>
+        <texture background="true" colordiffuse="4AFFFFFF">$INFO[Window(Home).Property(sc.showPoster)]</texture>
+        <fadetime>280</fadetime>
+      </control>
+      <control type="image"><include>FullScreenDimensions</include><texture>sc/shade.png</texture></control>
+      <control type="group">
+        <left>100</left><top>70</top>
+        <control type="button" id="332">
+          <width>148</width><height>68</height><font>SCLabel</font><label>‹   Späť</label>
+          <onclick>SetProperty(sc.action,back,home)</onclick>
+          <onright condition="Control.IsVisible(334)">334</onright><onright>333</onright><ondown>330</ondown><onback>SetProperty(sc.action,back,home)</onback>
+          <include>SC_ButtonStyle</include>
+        </control>
+        <control type="button" id="334">
+          <visible>!String.IsEmpty(Window(Home).Property(sc.canSaveShow))</visible>
+          <left>156</left><width>228</width><height>68</height><font>SCLabel</font>
+          <label>$VAR[SC_SaveLabel]</label><onclick>SetProperty(sc.action,save.show,home)</onclick>
+          <onleft>332</onleft><onright>333</onright><ondown>330</ondown><onback>330</onback>
+          <include>SC_ButtonStyle</include>
+        </control>
+        <control type="button" id="333">
+          <left>392</left><width>184</width><height>68</height><font>SCLabel</font><label>$INFO[Window(Home).Property(sc.refresh)]</label>
+          <onclick>SetProperty(sc.action,refresh,home)</onclick>
+          <onleft condition="Control.IsVisible(334)">334</onleft><onleft>332</onleft><ondown>330</ondown><onback>330</onback>
+          <include>SC_ButtonStyle</include>
+        </control>
+        <control type="textbox">
+          <left>4</left><top>110</top><width>572</width><height>146</height><font>SCTitle</font>
+          <aligny>bottom</aligny><label>$INFO[Window(Home).Property(sc.showTitle)]</label>
+          <autoscroll time="1700" delay="3500" repeat="4500">true</autoscroll>
+        </control>
+        <control type="label">
+          <left>6</left><top>268</top><height>48</height><width>566</width>
+          <font>SCLabel</font><textcolor>SCMuted</textcolor><label>$INFO[Window(Home).Property(sc.showDetails)]</label>
+        </control>
+        <control type="textbox">
+          <left>6</left><top>316</top><width>558</width><height>99</height>
+          <font>SCMeta</font><textcolor>SCMuted</textcolor><label>$INFO[Window(Home).Property(sc.showSummary)]</label>
+        </control>
+        <control type="list" id="330">
+          <top>451</top><width>578</width><height>470</height>
+          <scrolltime tween="cubic" easing="out">180</scrolltime>
+          <onup condition="Control.IsVisible(334)">334</onup><onup>332</onup><ondown>noop</ondown><onleft>332</onleft>
+          <onright>SetProperty(sc.action,season.$INFO[Container(330).ListItem.Property(index)],home)</onright>
+          <onclick>SetProperty(sc.action,season.$INFO[ListItem.Property(index)],home)</onclick>
+          <oninfo>SetProperty(sc.action,refresh,home)</oninfo>
+          <onback>SetProperty(sc.action,back,home)</onback>
+          <itemlayout height="94" width="578">
+            <include content="SC_Season"><param name="text" value="FFE3E7ED"/><param name="detail" value="SCMuted"/></include>
+          </itemlayout>
+          <focusedlayout condition="Control.HasFocus(330)" height="94" width="578">
+            <control type="image">
+              <width>576</width><height>86</height><include>SC_RowFocus</include><texture border="18">sc/surface.png</texture>
+            </control>
+            <include content="SC_Season"><param name="text" value="SCInk"/><param name="detail" value="FF4A505B"/></include>
+          </focusedlayout>
+          <focusedlayout condition="!Control.HasFocus(330)" height="94" width="578">
+            <include content="SC_Season"><param name="text" value="FFE3E7ED"/><param name="detail" value="SCMuted"/></include>
+          </focusedlayout>
+        </control>
+      </control>
+      <control type="image">
+        <left>716</left><top>80</top><height>902</height><width>2</width><texture colordiffuse="22FFFFFF">colors/white.png</texture>
+      </control>
+      <control type="group">
+        <left>760</left><top>70</top>
+        <animation type="Conditional" condition="!String.IsEqual(Container(330).ListItem.Property(index),Window(Home).Property(sc.seasonIndex))">
+          <effect type="fade" start="100" end="45" time="160"/>
+        </animation>
+        <control type="label">
+          <left>10</left><width>780</width><height>68</height><aligny>center</aligny><font>SCHeading</font>
+          <label>$INFO[Window(Home).Property(sc.season)]</label>
+        </control>
+        <control type="label">
+          <visible>!String.IsEmpty(Window(Home).Property(sc.hasitems))</visible>
+          <left>770</left><width>260</width><height>68</height><aligny>center</aligny><align>right</align>
+          <font>SCLabel</font><label>$INFO[Container(331).CurrentItem]   [COLOR 99FFFFFF]/   $INFO[Container(331).NumItems][/COLOR]</label>
+        </control>
+        <control type="list" id="331">
+          <visible>!String.IsEmpty(Window(Home).Property(sc.hasitems))</visible>
+          <top>90</top><width>1050</width><height>834</height><preloaditems>1</preloaditems>
+          <scrolltime tween="cubic" easing="out">195</scrolltime>
+          <onleft>330</onleft><onback>330</onback><onup>333</onup><ondown>noop</ondown>
+          <onclick>SetProperty(sc.action,open.$INFO[ListItem.Property(key)],home)</onclick>
+          <oninfo>SetProperty(sc.action,refresh,home)</oninfo>
+          <itemlayout height="278" width="1050">
+            <include content="SC_Episode"><param name="fill" value="A51D222B"/><param name="text" value="FFFFFFFF"/><param name="detail" value="SCMuted"/></include>
+          </itemlayout>
+          <focusedlayout condition="Control.HasFocus(331)" height="278" width="1050">
+            <include content="SC_Episode"><param name="fill" value="FFF5F6F8"/><param name="text" value="SCInk"/><param name="detail" value="FF484F59"/></include>
+          </focusedlayout>
+          <focusedlayout condition="!Control.HasFocus(331)" height="278" width="1050">
+            <include content="SC_Episode"><param name="fill" value="A51D222B"/><param name="text" value="FFFFFFFF"/><param name="detail" value="SCMuted"/></include>
+          </focusedlayout>
+        </control>
+        <control type="group">
+          <visible>String.IsEmpty(Window(Home).Property(sc.hasitems))</visible>
+          <control type="label">
+            <top>170</top><width>1020</width><height>82</height><font>SCButton</font><label>$INFO[Window(Home).Property(sc.status)]</label>
+          </control>
+          <control type="textbox">
+            <top>260</top><width>1020</width><height>380</height><font>SCBody</font><textcolor>SCMuted</textcolor>
+            <label>$INFO[Window(Home).Property(sc.showSummary)]</label>
+          </control>
+        </control>
+      </control>
+      <control type="label">
+        <visible>String.IsEmpty(Window(Home).Property(sc.sourcesOpen))</visible>
+        <left>100</left><top>996</top><width>1710</width><height>56</height><font>SCMeta</font>
+        <textcolor>SCError</textcolor><label>$INFO[Window(Home).Property(sc.error)]</label>
+      </control>
+    </control>
+  </include>
+
+  <include name="SC_Season">
+    <definition>
+      <control type="image">
+        <visible>!Control.HasFocus(330) + String.IsEqual(ListItem.Property(index),Window(Home).Property(sc.seasonIndex))</visible>
+        <width>576</width><height>86</height><texture border="18" colordiffuse="SCActive">sc/surface.png</texture>
+      </control>
+      <control type="image">
+        <visible>String.IsEqual(ListItem.Property(index),Window(Home).Property(sc.seasonIndex))</visible>
+        <left>12</left><top>23</top><height>40</height><width>6</width><texture colordiffuse="SCAccent">colors/white.png</texture>
+      </control>
+      <control type="label">
+        <left>36</left><width>310</width><height>86</height><aligny>center</aligny>
+        <font>SCButton</font><textcolor>$PARAM[text]</textcolor><label>$INFO[ListItem.Label]</label>
+      </control>
+      <control type="label">
+        <left>342</left><width>200</width><height>86</height><aligny>center</aligny><align>right</align>
+        <font>SCMeta</font><textcolor>$PARAM[detail]</textcolor><label>$INFO[ListItem.Label2]</label>
+      </control>
+    </definition>
+  </include>
+
+  <variable name="SC_EpisodeArt">
+    <value condition="!String.IsEmpty(ListItem.Art(poster))">$INFO[ListItem.Art(poster)]</value>
+    <value condition="!String.IsEmpty(Window(Home).Property(sc.showPoster))">$INFO[Window(Home).Property(sc.showPoster)]</value>
+    <value>sc/dusk.png</value>
+  </variable>
+  <include name="SC_Episode">
+    <definition>
+      <control type="image">
+        <width>1048</width><height>260</height><texture border="23" colordiffuse="$PARAM[fill]">sc/surface.png</texture>
+        <include>SC_RowFocus</include>
+      </control>
+      <control type="image">
+        <left>22</left><top>22</top><width>384</width><height>216</height><texture colordiffuse="FF252E3D">sc/hero.png</texture>
+      </control>
+      <control type="image">
+        <left>22</left><top>22</top><width>384</width><height>216</height><aspectratio>scale</aspectratio>
+        <texture diffuse="sc/hero.png" background="true" colordiffuse="B0FFFFFF">$VAR[SC_EpisodeArt]</texture>
+        <fadetime>180</fadetime>
+      </control>
+      <control type="image">
+        <left>177</left><top>93</top><width>74</width><height>74</height><texture colordiffuse="8806080A">sc/pill.png</texture>
+      </control>
+      <control type="image">
+        <left>187</left><top>103</top><width>54</width><height>54</height><texture>icons/infodialogs/play.png</texture>
+      </control>
+      <control type="progress">
+        <visible>Integer.IsGreater(ListItem.Property(progress),0)</visible>
+        <left>38</left><top>218</top><width>352</width><height>6</height>
+        <info>ListItem.Property(progress)</info><texturebg colordiffuse="77FFFFFF">colors/white.png</texturebg>
+        <overlaytexture/><midtexture colordiffuse="SCAccent">colors/white.png</midtexture>
+      </control>
+      <control type="label">
+        <left>434</left><top>32</top><width>340</width><height>38</height>
+        <font>SCLabel</font><label>$INFO[ListItem.Property(code)]</label><textcolor>$PARAM[detail]</textcolor>
+      </control>
+      <control type="label">
+        <left>756</left><top>32</top><width>252</width><height>38</height><align>right</align>
+        <font>SCMeta</font><textcolor>$PARAM[detail]</textcolor>
+        <label>$INFO[ListItem.Property(runtime)]</label>
+      </control>
+      <control type="label">
+        <left>434</left><top>75</top><height>52</height><width>578</width><font>SCHeading</font>
+        <label>$INFO[ListItem.Label]</label><textcolor>$PARAM[text]</textcolor><scroll>true</scroll>
+      </control>
+      <control type="textbox">
+        <left>434</left><top>141</top><width>570</width><height>94</height>
+        <font>SCMeta</font><textcolor>$PARAM[detail]</textcolor><label>$INFO[ListItem.Property(summary)]</label>
+      </control>
+      <control type="label">
+        <visible>!String.IsEmpty(ListItem.Property(seen))</visible>
+        <left>44</left><top>40</top><width>320</width><height>40</height><font>SCMeta</font>
+        <shadowcolor>FF000000</shadowcolor><label>✓   Pozreté</label>
+      </control>
+    </definition>
+  </include>
+</includes>

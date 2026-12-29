@@ -11,11 +11,11 @@
     </control>
     <control type="group">
       <control type="label" id="311">
-        <left>196</left><top>128</top><height>78</height><width>1528</width><font>font45_title</font>
+        <left>196</left><top>128</top><height>78</height><width>1528</width><font>SCTitle</font>
       </control>
       <control type="edit" id="312">
         <left>190</left><top>222</top><width>1540</width><height>100</height>
-        <textoffsetx>30</textoffsetx><font>font37</font><aligny>center</aligny>
+        <textoffsetx>30</textoffsetx><font>SCHeading</font><aligny>center</aligny>
         <texturefocus border="18">sc/field.png</texturefocus>
         <texturenofocus border="18">sc/field.png</texturenofocus>
       </control>
@@ -118,7 +118,7 @@
           <width>260</width><label>Vymazať</label><onleft>140</onleft><include>SC_Key</include>
         </control>
         <control type="button" id="309">
-          <width>260</width><font>font10</font><onleft>160</onleft><include>SC_Key</include>
+          <width>260</width><font>SCMeta</font><onleft>160</onleft><include>SC_Key</include>
         </control>
       </control>
     </control>

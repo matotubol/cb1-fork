@@ -1,27 +1,39 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <includes>
+  <variable name="SC_SaveLabel">
+    <value condition="!String.IsEmpty(Window(Home).Property(sc.split)) + !String.IsEmpty(Window(Home).Property(sc.showSaved))">✓   V knižnici</value>
+    <value condition="String.IsEmpty(Window(Home).Property(sc.split)) + !String.IsEmpty(Container(312).ListItem.Property(saved))">✓   V knižnici</value>
+    <value>+   Knižnica</value>
+  </variable>
   <include name="SC_Catalog">
     <control type="group">
       <visible>String.IsEqual(Window(Home).Property(sc.screen),catalog)</visible>
       <animation effect="fade" time="180">Visible</animation>
       <control type="group">
-        <top>69</top>
+        <visible>String.IsEmpty(Window(Home).Property(sc.split))</visible>
+        <top>55</top>
         <include content="SC_Tab">
-          <param name="id" value="301"/><param name="x" value="640"/>
+          <param name="id" value="301"/><param name="x" value="502"/>
           <param name="tab" value="movies"/><param name="left" value="900"/><param name="right" value="302"/>
         </include>
         <include content="SC_Tab">
-          <param name="id" value="302"/><param name="x" value="860"/>
+          <param name="id" value="302"/><param name="x" value="696"/>
           <param name="tab" value="series"/><param name="left" value="301"/><param name="right" value="303"/>
         </include>
         <include content="SC_Tab">
-          <param name="id" value="303"/><param name="x" value="1080"/>
-          <param name="tab" value="library"/><param name="left" value="302"/><param name="right" value="304"/>
+          <param name="id" value="303"/><param name="x" value="890"/>
+          <param name="tab" value="library"/><param name="left" value="302"/><param name="right" value="305"/>
+        </include>
+        <include content="SC_Tab">
+          <param name="id" value="305"/><param name="x" value="1084"/>
+          <param name="tab" value="search"/><param name="left" value="303"/><param name="right" value="304"/>
         </include>
         <control type="button" id="304">
-          <left>1305</left><width>265</width><height>76</height>
+          <left>1348</left><width>262</width><height>76</height>
           <label>$INFO[Window(Home).Property(sc.viewer)]</label>
-          <onleft>303</onleft><onright>901</onright><ondown>311</ondown>
+          <onleft>305</onleft><onright>901</onright>
+          <ondown condition="String.IsEqual(Window(Home).Property(sc.tab),search)">340</ondown>
+          <ondown condition="!String.IsEmpty(Window(Home).Property(sc.hasitems))">310</ondown><ondown>311</ondown>
           <onclick>SetProperty(sc.action,leave,home)</onclick>
           <onback>SetProperty(sc.action,leave,home)</onback><include>SC_Action</include>
         </control>
@@ -29,20 +41,23 @@
       <control type="label">
         <visible>!String.IsEqual(Window(Home).Property(sc.tab),Window(Home).Property(sc.wanted))</visible>
         <left>126</left><top>199</top><width>950</width><height>80</height>
-        <font>font40_title</font><label>$INFO[Window(Home).Property(sc.fetching)]</label>
+        <font>SCHeading</font><label>$INFO[Window(Home).Property(sc.fetching)]</label>
       </control>
+      <include>SC_Search</include>
       <control type="group">
-        <visible>String.IsEqual(Window(Home).Property(sc.tab),Window(Home).Property(sc.wanted))</visible>
-        <animation effect="fade" time="160">Visible</animation>
-        <animation effect="slide" start="0,32" end="0,0" time="200" tween="sine" easing="out">Visible</animation>
+        <visible>String.IsEqual(Window(Home).Property(sc.tab),Window(Home).Property(sc.wanted)) + String.IsEmpty(Window(Home).Property(sc.split))</visible>
+        <animation effect="slide" start="0,0" end="0,148" time="160" tween="sine" easing="out" condition="String.IsEqual(Window(Home).Property(sc.tab),search) + String.IsEmpty(Window(Home).Property(sc.nested))">Conditional</animation>
+        <include>SC_Enter</include>
         <control type="label">
+          <visible>!String.IsEqual(Window(Home).Property(sc.tab),search) | !String.IsEmpty(Window(Home).Property(sc.nested))</visible>
           <left>126</left><top>177</top><width>1290</width><height>68</height>
-          <font>font40_title</font><label>$INFO[Window(Home).Property(sc.shelf)]</label>
+          <font>SCHeading</font><label>$INFO[Window(Home).Property(sc.shelf)]</label>
         </control>
         <control type="label">
           <visible>!String.IsEmpty(Window(Home).Property(sc.hasitems))</visible>
+          <animation effect="slide" end="0,-44" time="160" condition="String.IsEqual(Window(Home).Property(sc.tab),search) + String.IsEmpty(Window(Home).Property(sc.nested))">Conditional</animation>
           <right>131</right><top>183</top><width>290</width><height>50</height>
-          <align>right</align><font>font25_title</font>
+          <align>right</align><font>SCLabel</font>
           <label>$INFO[Container(312).CurrentItem]   [COLOR 99FFFFFF]/   $INFO[Container(312).NumItems][/COLOR]</label>
         </control>
         <control type="label">
@@ -67,17 +82,17 @@
             <texture>sc/fade.png</texture>
           </control>
           <control type="label">
-            <left>126</left><top>662</top><width>1390</width><height>69</height>
-            <font>font45_title</font><label>$INFO[Container(312).ListItem.Label]</label>
+            <left>126</left><top>662</top><width>1110</width><height>69</height>
+            <font>SCTitle</font><label>$INFO[Container(312).ListItem.Label]</label>
           </control>
           <control type="label">
-            <left>126</left><top>733</top><width>1390</width><height>48</height>
-            <textcolor>FFD6D7DD</textcolor><font>font25_title</font>
+            <left>126</left><top>733</top><width>1110</width><height>48</height>
+            <textcolor>FFD6D7DD</textcolor><font>SCLabel</font>
             <label>$INFO[Container(312).ListItem.Label2]</label>
           </control>
           <control type="textbox">
             <left>126</left><top>786</top><width>1350</width><height>112</height>
-            <font>font12</font><textcolor>FFBCBCC4</textcolor>
+            <font>SCMeta</font><textcolor>SCMuted</textcolor>
             <label>$INFO[Container(312).ListItem.Property(summary)]</label>
             <visible>String.IsEmpty(Window(Home).Property(sc.error))</visible>
           </control>
@@ -87,16 +102,32 @@
           <visible>!String.IsEmpty(Window(Home).Property(sc.hasitems))</visible>
           <texturefocus border="22">sc/outline.png</texturefocus><texturenofocus />
           <onleft condition="Integer.IsGreater(Container(312).CurrentItem,1)">Control.Move(312,-1)</onleft>
+          <onleft condition="Integer.IsEqual(Container(312).CurrentItem,1) + !String.IsEmpty(Container(312).ListItem.Property(canBookmark))">316</onleft>
           <onright condition="!String.IsEmpty(Container(312).ListItemNoWrap(1).Label)">Control.Move(312,1)</onright>
           <onclick>SetProperty(sc.action,open.$INFO[Container(312).ListItem.Property(key)],home)</onclick>
-          <oninfo>SetProperty(sc.action,refresh,home)</oninfo>
+          <oninfo condition="!String.IsEmpty(Container(312).ListItem.Property(canBookmark))">SetFocus(316)</oninfo>
+          <oninfo condition="String.IsEmpty(Container(312).ListItem.Property(canBookmark))">SetFocus(311)</oninfo>
           <onup condition="!String.IsEmpty(Window(Home).Property(sc.previous))">SetProperty(sc.action,previous,home)</onup>
           <ondown condition="!String.IsEmpty(Window(Home).Property(sc.next))">SetProperty(sc.action,next,home)</ondown>
+          <ondown condition="String.IsEmpty(Window(Home).Property(sc.next)) + !String.IsEmpty(Container(312).ListItem.Property(canBookmark))">316</ondown>
           <ondown condition="String.IsEmpty(Window(Home).Property(sc.next))">311</ondown>
           <include>SC_Return</include>
         </control>
+        <control type="button" id="316">
+          <visible>!String.IsEmpty(Window(Home).Property(sc.hasitems)) + !String.IsEmpty(Container(312).ListItem.Property(canBookmark))</visible>
+          <left>1288</left><top>676</top><width>270</width><height>76</height>
+          <label>$VAR[SC_SaveLabel]</label>
+          <onleft>310</onleft><onright>311</onright><onup>310</onup><onback>310</onback>
+          <ondown condition="!String.IsEmpty(Window(Home).Property(sc.next))">SetProperty(sc.action,next,home)</ondown>
+          <onclick>SetProperty(sc.action,save.$INFO[Container(312).ListItem.Property(key)],home)</onclick>
+          <include>SC_ButtonStyle</include>
+        </control>
         <control type="button" id="311">
-          <left>1554</left><top>713</top><width>230</width><height>72</height>
+          <visible>!String.IsEqual(Window(Home).Property(sc.tab),search) | !String.IsEmpty(Window(Home).Property(sc.nested)) | !String.IsEmpty(Window(Home).Property(sc.hasitems))</visible>
+          <left>1570</left><top>676</top><width>226</width><height>76</height>
+          <onleft condition="Control.IsVisible(316)">316</onleft>
+          <onleft condition="!Control.IsVisible(316)">310</onleft>
+          <onback condition="!String.IsEmpty(Window(Home).Property(sc.hasitems))">310</onback>
           <label>$INFO[Window(Home).Property(sc.refresh)]</label>
           <onup condition="!String.IsEmpty(Window(Home).Property(sc.hasitems))">310</onup>
           <onup condition="String.IsEmpty(Window(Home).Property(sc.hasitems)) + !String.IsEmpty(Window(Home).Property(sc.previous))">SetProperty(sc.action,previous,home)</onup>
@@ -107,13 +138,13 @@
         <control type="textbox">
           <visible>String.IsEmpty(Window(Home).Property(sc.sourcesOpen))</visible>
           <left>126</left><top>786</top><width>1350</width><height>112</height>
-          <textcolor>FFFF9B84</textcolor><label>$INFO[Window(Home).Property(sc.error)]</label>
+          <textcolor>SCError</textcolor><label>$INFO[Window(Home).Property(sc.error)]</label>
         </control>
         <control type="group">
           <visible>!String.IsEmpty(Window(Home).Property(sc.next))</visible>
           <control type="label">
             <left>126</left><top>904</top><width>1550</width><height>58</height>
-            <font>font32_title</font><label>$INFO[Window(Home).Property(sc.next)]</label>
+            <font>SCButton</font><label>$INFO[Window(Home).Property(sc.next)]</label>
           </control>
           <control type="list" id="314">
             <enable>false</enable><left>116</left><top>971</top><width>1680</width><height>400</height>
@@ -132,16 +163,21 @@
           </control>
         </control>
       </control>
+      <include>SC_Series</include>
       <include>SC_Sources</include>
       <control type="label">
         <visible>!String.IsEmpty(Window(Home).Property(sc.busy))</visible>
-        <left>128</left><top>177</top><width>1470</width><height>62</height>
-        <font>font25_title</font><align>right</align><label>$INFO[Window(Home).Property(sc.busy)]</label>
+        <left>128</left><top>6</top><width>1666</width><height>42</height>
+        <font>SCMeta</font><textcolor>SCMuted</textcolor><align>right</align><label>$INFO[Window(Home).Property(sc.busy)]</label>
         <animation effect="fade" start="35" end="100" pulse="true" time="650" condition="true">Conditional</animation>
       </control>
     </control>
   </include>
   <include name="SC_Return">
+    <onup condition="String.IsEqual(Window(Home).Property(sc.wanted),search) + String.IsEmpty(Window(Home).Property(sc.nested)) + !String.IsEmpty(Window(Home).Property(sc.recent))">343</onup>
+    <onup condition="String.IsEqual(Window(Home).Property(sc.wanted),search) + String.IsEmpty(Window(Home).Property(sc.nested))">340</onup>
+    <onup condition="String.IsEqual(Window(Home).Property(sc.wanted),search)">305</onup>
+    <onback condition="String.IsEmpty(Window(Home).Property(sc.nested)) + String.IsEqual(Window(Home).Property(sc.wanted),search)">340</onback>
     <onup condition="String.IsEmpty(Window(Home).Property(sc.previous)) + String.IsEqual(Window(Home).Property(sc.wanted),movies)">301</onup>
     <onup condition="String.IsEmpty(Window(Home).Property(sc.previous)) + String.IsEqual(Window(Home).Property(sc.wanted),series)">302</onup>
     <onup condition="String.IsEmpty(Window(Home).Property(sc.previous))">303</onup>
@@ -153,25 +189,25 @@
   <include name="SC_Sources">
     <control type="group">
       <visible>!String.IsEmpty(Window(Home).Property(sc.sourcesOpen))</visible>
-      <animation effect="fade" time="160">Visible</animation>
+      <include>SC_Enter</include>
       <control type="image">
         <include>FullScreenDimensions</include><texture colordiffuse="DA030507">colors/white.png</texture>
       </control>
       <control type="image">
         <left>320</left><top>204</top><width>1280</width><height>700</height>
-        <texture border="28" colordiffuse="FA202429">sc/surface.png</texture>
+        <texture border="28" colordiffuse="FF191D25">sc/surface.png</texture>
       </control>
       <control type="label">
         <left>375</left><top>246</top><width>900</width><height>58</height>
-        <font>font36_title</font><label>$INFO[Window(Home).Property(sc.sources)]</label>
+        <font>SCHeading</font><label>$INFO[Window(Home).Property(sc.sources)]</label>
       </control>
       <control type="label">
         <left>375</left><top>307</top><width>1150</width><height>48</height>
-        <font>font12</font><textcolor>FFBDC3CC</textcolor><label>$INFO[Window(Home).Property(sc.sourceTitle)]</label>
+        <font>SCMeta</font><textcolor>SCMuted</textcolor><label>$INFO[Window(Home).Property(sc.sourceTitle)]</label>
       </control>
       <control type="button" id="321">
         <left>1330</left><top>238</top><width>210</width><height>63</height>
-        <label>$INFO[Window(Home).Property(sc.refresh)]</label><font>font25_title</font>
+        <label>$INFO[Window(Home).Property(sc.refresh)]</label><font>SCLabel</font>
         <ondown>320</ondown><onback>SetProperty(sc.action,back,home)</onback>
         <onclick>SetProperty(sc.action,refresh,home)</onclick><include>SC_Action</include>
       </control>
@@ -183,22 +219,25 @@
         <itemlayout height="84" width="1180">
           <include content="SC_Source"><param name="color" value="FFE9EDF2"/></include>
         </itemlayout>
-        <focusedlayout height="84" width="1180">
+        <focusedlayout condition="Control.HasFocus(320)" height="84" width="1180">
           <control type="image">
-            <width>1180</width><height>84</height><texture border="18">sc/surface.png</texture>
+            <include>SC_RowFocus</include><width>1180</width><height>84</height><texture border="18">sc/surface.png</texture>
           </control>
           <include content="SC_Source"><param name="color" value="FF101218"/></include>
+        </focusedlayout>
+        <focusedlayout condition="!Control.HasFocus(320)" height="84" width="1180">
+          <include content="SC_Source"><param name="color" value="FFE9EDF2"/></include>
         </focusedlayout>
       </control>
       <control type="label">
         <left>380</left><top>805</top><width>1140</width><height>56</height>
-        <font>font12</font><textcolor>FFBDC3CC</textcolor>
+        <font>SCMeta</font><textcolor>SCMuted</textcolor>
         <visible>String.IsEmpty(Window(Home).Property(sc.error))</visible>
         <label>$INFO[Container(320).ListItem.Property(summary)]</label>
       </control>
       <control type="textbox">
         <left>380</left><top>797</top><width>1140</width><height>86</height>
-        <font>font12</font><textcolor>FFFF9B84</textcolor><label>$INFO[Window(Home).Property(sc.error)]</label>
+        <font>SCMeta</font><textcolor>SCError</textcolor><label>$INFO[Window(Home).Property(sc.error)]</label>
       </control>
     </control>
   </include>

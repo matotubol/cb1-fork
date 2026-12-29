@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<includes>
+  <variable name="SC_Query">
+    <value condition="!String.IsEmpty(Window(Home).Property(sc.query))">$INFO[Window(Home).Property(sc.query)]</value>
+    <value>$INFO[Window(Home).Property(sc.searchTitle)]</value>
+  </variable>
+  <include name="SC_SearchMove">
+    <onup>305</onup><onback>305</onback>
+    <ondown condition="!String.IsEmpty(Window(Home).Property(sc.recent))">343</ondown>
+    <ondown condition="!String.IsEmpty(Window(Home).Property(sc.hasitems))">310</ondown>
+  </include>
+  <include name="SC_Search">
+    <control type="group">
+      <visible>String.IsEqual(Window(Home).Property(sc.tab),search) + String.IsEqual(Window(Home).Property(sc.wanted),search) + String.IsEmpty(Window(Home).Property(sc.nested))</visible>
+      <include>SC_Enter</include>
+      <left>120</left><top>173</top>
+      <control type="button" id="340">
+        <width>1140</width><height>88</height>
+        <label>$VAR[SC_Query]</label><textoffsetx>88</textoffsetx><font>SCBody</font>
+        <texturefocus border="20">sc/active.png</texturefocus>
+        <texturenofocus border="20">sc/field.png</texturenofocus>
+        <onright>341</onright><onclick>SetProperty(sc.action,search,home)</onclick>
+        <include>SC_SearchMove</include>
+      </control>
+      <control type="image">
+        <left>24</left><top>20</top><width>48</width><height>48</height><texture>icons/search.png</texture>
+      </control>
+      <control type="button" id="341">
+        <left>1176</left><width>244</width><height>88</height><label>$INFO[Window(Home).Property(sc.movies)]</label>
+        <onleft>340</onleft><onright>342</onright><onclick>SetProperty(sc.action,movies,home)</onclick>
+        <include>SC_SearchMove</include><include>SC_ButtonStyle</include>
+      </control>
+      <control type="button" id="342">
+        <left>1432</left><width>244</width><height>88</height><label>$INFO[Window(Home).Property(sc.series)]</label>
+        <onleft>341</onleft><onclick>SetProperty(sc.action,series,home)</onclick>
+        <include>SC_SearchMove</include><include>SC_ButtonStyle</include>
+      </control>
+      <control type="image">
+        <left>1264</left><top>72</top><width>68</width><height>5</height>
+        <texture colordiffuse="SCAccent">colors/white.png</texture>
+        <animation effect="slide" end="256,0" time="180" tween="cubic" easing="out" condition="!String.IsEmpty(Window(Home).Property(sc.searchSeries))">Conditional</animation>
+      </control>
+      <control type="group">
+        <visible>!String.IsEmpty(Window(Home).Property(sc.recent))</visible>
+        <top>107</top>
+        <control type="label">
+          <width>170</width><height>66</height><aligny>center</aligny>
+          <font>SCMeta</font><textcolor>SCMuted</textcolor><label>Naposledy</label>
+        </control>
+        <control type="list" id="343">
+          <left>160</left><height>66</height><width>1200</width><orientation>horizontal</orientation>
+          <scrolltime tween="sine" easing="out">150</scrolltime>
+          <onup>340</onup><onback>340</onback>
+          <ondown condition="!String.IsEmpty(Window(Home).Property(sc.hasitems))">310</ondown>
+          <onclick>SetProperty(sc.action,recent.$INFO[ListItem.Property(index)],home)</onclick>
+          <itemlayout height="66" width="300">
+            <include content="SC_Term"><param name="fill" value="SCTile"/><param name="ink" value="FFFFFFFF"/></include>
+          </itemlayout>
+          <focusedlayout condition="Control.HasFocus(343)" height="66" width="300">
+            <include content="SC_Term"><param name="fill" value="FFFFFFFF"/><param name="ink" value="SCInk"/></include>
+          </focusedlayout>
+          <focusedlayout condition="!Control.HasFocus(343)" height="66" width="300">
+            <include content="SC_Term"><param name="fill" value="SCTile"/><param name="ink" value="FFFFFFFF"/></include>
+          </focusedlayout>
+        </control>
+      </control>
+      <control type="group">
+        <visible>String.IsEmpty(Window(Home).Property(sc.query)) + String.IsEmpty(Window(Home).Property(sc.error))</visible>
+        <top>320</top>
+        <control type="image">
+          <left>770</left><width>140</width><height>140</height><texture colordiffuse="65FFFFFF">icons/search.png</texture>
+        </control>
+        <control type="label">
+          <top>155</top><width>1680</width><height>80</height><font>SCHeading</font><align>center</align>
+          <label>Čo si chcete pozrieť?</label>
+        </control>
+        <control type="label">
+          <top>230</top><width>1680</width><height>54</height><font>SCBody</font><align>center</align>
+          <textcolor>SCMuted</textcolor><label>Vyberte Filmy alebo Seriály a zadajte názov.</label>
+        </control>
+      </control>
+    </control>
+  </include>
+  <include name="SC_Term">
+    <definition>
+      <control type="image">
+        <width>288</width><height>66</height><texture border="18" colordiffuse="$PARAM[fill]">sc/surface.png</texture>
+      </control>
+      <control type="label">
+        <left>18</left><width>252</width><height>66</height><align>center</align><aligny>center</aligny>
+        <font>SCMeta</font><label>$INFO[ListItem.Label]</label><textcolor>$PARAM[ink]</textcolor>
+      </control>
+    </definition>
+  </include>
+</includes>

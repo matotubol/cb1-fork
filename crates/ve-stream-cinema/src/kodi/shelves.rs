@@ -5,6 +5,7 @@ use crate::{Client, Error, Item, Result, SearchKind, Shelf};
 
 #[derive(PartialEq, Eq)]
 pub(super) enum Row {
+    Search,
     Continue(SearchKind),
     Online(Shelf),
     Library(usize, String),
@@ -14,6 +15,7 @@ impl Row {
     pub fn all(client: &Client, tab: Tab) -> Result<Vec<Self>> {
         use Shelf::*;
         let (kind, slots) = match tab {
+            Tab::Search => return Ok(vec![Self::Search]),
             Tab::Movies => (
                 SearchKind::Movies,
                 [NewMovies, PopularMovies, TrendingMovies],
@@ -41,6 +43,7 @@ impl Row {
 
     pub fn title(&self) -> &str {
         match self {
+            Self::Search => "Hľadať",
             Self::Continue(_) => "Pokračovať v sledovaní",
             Self::Library(_, name) => name,
             Self::Online(shelf) => match shelf {
@@ -58,6 +61,7 @@ impl Row {
         let mut page =
             Page { heading: self.title().into(), ..Page::default() };
         match self {
+            Self::Search => (),
             Self::Continue(kind) => {
                 page.items = client.continue_watching(*kind)?
             }
@@ -84,6 +88,8 @@ pub(super) struct Page {
     pub selected: usize,
     pub stale: bool,
     pub show: Option<Item>,
+    pub seasons: Vec<Item>,
+    pub season: usize,
 }
 
 // As in VideoEngine's request_shelf, preserve provider query filters and

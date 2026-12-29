@@ -354,6 +354,117 @@ fn preview_loads_only_next_row_and_stale_refresh_keeps_the_snapshot() {
 }
 
 #[test]
+fn series_switch_is_atomic_and_keeps_search_and_private_routes() {
+    let dir = tempdir().unwrap();
+    let server = Server::default();
+    let mut tv = kodi::scripted(viewer(&server, &dir));
+    server.json(json!({"menu":[
+        {"type":"dir","url":"/FGet/1","title":"One"},
+        {"type":"dir","url":"/FGet/2","title":"Two","info":{"plot":"Show synopsis."}}
+    ]}));
+    let results = tv(json!({"action":"search","query":"Find","series":true}));
+    server.json(json!({"menu":[
+        {"type":"dir","url":"/FGet/2/0","info":{"season":0}},
+        {"type":"dir","url":"/FGet/2/1","info":{"season":1}},
+        {"type":"dir","url":"/FGet/2/2","title":"Season 02 - EN"}
+    ]}));
+    server.json(json!({"menu":[
+        {"type":"video","url":"/Play/2/1/1","title":"Pilot","info":{"duration":2450,"plot":"First."}}
+    ]}));
+    let first = tv(json!({"action":"open","index":1}));
+    assert_eq!(first["screen"], "series");
+    assert_eq!(first["show"]["summary"], "Show synopsis.");
+    assert_eq!(first["season"], 1);
+    assert_eq!(first["seasons"][0]["title"], "Špeciály");
+    assert_eq!(first["seasons"][2]["title"], "Séria 02");
+    assert_eq!(first["items"][0]["code"], "S01E01");
+    assert_eq!(first["items"][0]["name"], "Pilot");
+    assert_eq!(first["items"][0]["runtime"], "41 min");
+    assert_eq!(first["items"][0]["summary"], "First.");
+    for private in ["/FGet", "/Play", TOKEN] {
+        assert!(!first.to_string().contains(private));
+    }
+    let count = server.count();
+    assert_eq!(tv(json!({"action":"season","index":1})), first);
+    assert_eq!(server.count(), count);
+    server.reply(Response::builder().status(503).body(vec![]).unwrap());
+    let switch = json!({"action":"season","index":2});
+    let failure = tv(switch.clone());
+    assert_eq!(failure["error"], "status");
+    assert_eq!(failure["items"], first["items"]);
+    assert_eq!(failure["season"], 1);
+    server.json(json!({"menu":[
+        {"type":"video","url":"/Play/2/2/1","title":"New"},
+        {"type":"video","url":"/Play/2/2/2","title":"Finale"}
+    ]}));
+    let next = tv(switch);
+    assert_eq!(next["season"], 2);
+    assert_eq!(next["items"][1]["code"], "S02E02");
+    assert_eq!(next["seasons"][2]["details"], "2 epizódy");
+    let back = tv(json!({"action":"back"}));
+    assert_eq!(back["items"], results["items"]);
+    assert_eq!(back["query"], "Find");
+    assert_eq!(back["selected"], 1);
+
+    // Direct episodes need no synthetic provider route.
+    server.json(json!({"menu":[
+        {"type":"video","url":"/Play/1/3/7","title":"S03E07"}
+    ]}));
+    let direct = tv(json!({"action":"open","index":0}));
+    assert_eq!(direct["seasons"][0]["title"], "Séria 03");
+    assert_eq!(direct["items"][0]["name"], "Epizóda 7");
+    assert_eq!(tv(json!({"action":"back"}))["items"], results["items"]);
+    assert_eq!(server.count(), count + 3);
+}
+
+#[test]
+fn series_restores_the_confirmed_episode_and_keeps_other_seasons_reachable() {
+    let dir = tempdir().unwrap();
+    let server = Server::default();
+    let client = viewer(&server, &dir);
+    let menu = json!({"menu":[{"type":"dir","url":"/FGet/4","title":"Four"}]});
+    let episodes = json!({"menu":[
+        {"type":"video","url":"/Play/4/2/1","title":"Start"},
+        {"type":"video","url":"/Play/4/2/2","title":"Finish"}
+    ]});
+    let show = menu::parse(&menu, &client).unwrap().remove(0);
+    let items = menu::parse(&episodes, &client).unwrap();
+    let episode = items[1].clone().with_show(&show, &items);
+    client
+        .save_progress(SearchKind::Series, &episode, Some((15_000, 60_000)))
+        .unwrap();
+    let mut tv = kodi::scripted(client);
+    server.json(menu);
+    tv(json!({"action":"search","query":"Four","series":true}));
+    server.json(json!({"menu":[
+        {"type":"dir","url":"/FGet/4/1","info":{"season":1}},
+        {"type":"dir","url":"/FGet/4/2","info":{"season":2}}
+    ]}));
+    server.reply(Response::builder().status(503).body(vec![]).unwrap());
+    let missing = tv(json!({"action":"open","index":0}));
+    assert_eq!(missing["screen"], "series");
+    assert_eq!(missing["season"], 1);
+    assert_eq!(missing["error"], "status");
+    assert_eq!(missing["items"], json!([]));
+    server.json(json!({"menu":[
+        {"type":"video","url":"/Play/4/1/1","title":"Pilot"}
+    ]}));
+    assert_eq!(
+        tv(json!({"action":"season","index":0}))["items"][0]["name"],
+        "Pilot"
+    );
+    server.json(episodes);
+    let resumed = tv(json!({"action":"season","index":1}));
+    assert_eq!(resumed["selected"], 1);
+    assert_eq!(resumed["items"][1]["progress"], 25);
+    tv(json!({"action":"back"}));
+    let reopened = tv(json!({"action":"open","index":0}));
+    assert_eq!(reopened["season"], 1);
+    assert_eq!(reopened["selected"], 1);
+    assert_eq!(reopened["items"], resumed["items"]);
+}
+
+#[test]
 fn nested_series_sources_and_resume_use_only_the_confirmed_original() {
     let dir = tempdir().unwrap();
     let server = Server::default();
@@ -372,11 +483,15 @@ fn nested_series_sources_and_resume_use_only_the_confirmed_original() {
         json!({"menu":[{"type":"dir","url":"/FGet/a/1","info":{"season":1}}]}),
     );
     let open = json!({"action":"open","index":0});
-    assert_eq!(tv(open.clone())["items"][0]["title"], "Séria 01");
     let pilot = json!({"type":"video","url":"/Play/a/1/1","title":"Pilot"});
     let second = json!({"type":"video","url":"/Play/a/1/2","title":"Second"});
     server.json(json!({"menu":[pilot,second]}));
     let episodes = tv(open.clone());
+    assert_eq!(episodes["screen"], "series");
+    assert_eq!(episodes["heading"], "One");
+    assert_eq!(episodes["season"], 0);
+    assert_eq!(episodes["seasons"][0]["title"], "Séria 01");
+    assert_eq!(episodes["seasons"][0]["details"], "2 epizódy");
     assert_eq!(episodes["items"][0]["title"], "S01E01  ·  Pilot");
     server.json(json!({"menu":[second,pilot]}));
     assert_eq!(tv(json!({"action":"refresh","index":0}))["selected"], 1);
@@ -501,4 +616,180 @@ fn source_refresh_withdrawal_and_preview_expiry_revoke_old_actions() {
     );
     assert_eq!(tv(open)["screen"], "login");
     assert_eq!(server.count(), 12);
+}
+
+#[test]
+fn search_is_explicit_paged_and_scoped_to_the_viewer() {
+    let dir = tempdir().unwrap();
+    let server = Server::default();
+    let mut tv = kodi::scripted(viewer(&server, &dir));
+    let search =
+        |q: &str, series| json!({"action":"search","query":q,"series":series});
+    let tab = json!({"action":"load","tab":"search"});
+    let initial = tv(tab.clone());
+    assert_eq!(initial["recent"], json!([]));
+    assert_eq!(initial["items"], json!([]));
+    assert_eq!(tv(search("  ", true))["series"], true);
+    assert_eq!(tv(search(&"a".repeat(101), false))["error"], "unsupported");
+    assert_eq!(server.count(), 6);
+
+    server.json(json!({"menu":[
+        {"type":"video","title":"A film","url":"/Play/1"},
+        {"type":"next","url":"/Search/search-movies?page=2"}
+    ],"system":{"TTL":90}}));
+    let first = tv(search("  Šíp & tieň  ", false));
+    assert_eq!(first["query"], "Šíp & tieň");
+    assert_eq!(first["heading"], "Filmy · Šíp & tieň");
+    assert_eq!(first["recent"], json!(["Šíp & tieň"]));
+    assert_eq!(first["items"][0]["title"], "A film");
+    assert!(!first.to_string().contains("/Search"));
+    assert!(!first.to_string().contains("/Play"));
+    assert_eq!(tv(search("Šíp & tieň", false)), first);
+    assert_eq!(server.count(), 7);
+
+    server.json(json!({"menu":[
+        {"type":"video","title":"Second film","url":"/Play/2"}
+    ]}));
+    let second = tv(json!({"action":"open","index":1}));
+    assert_eq!(second["nested"], true);
+    assert_eq!(second["items"][0]["title"], "Second film");
+    assert_eq!(second["recent"], first["recent"]);
+    assert_eq!(tv(json!({"action":"back"}))["selected"], 1);
+
+    server.reply(Response::builder().status(503).body(vec![]).unwrap());
+    let failed = tv(search("Missing", true));
+    assert_eq!(failed["error"], "status");
+    assert_eq!(failed["items"], first["items"]);
+    assert_eq!(failed["series"], false);
+    assert_eq!(failed["recent"], first["recent"]);
+
+    server.json(json!({"menu":[
+        {"type":"dir","title":"A series","url":"/FGet/a"}
+    ]}));
+    let shows = tv(search("Drama", true));
+    assert_eq!(shows["series"], true);
+    assert_eq!(shows["items"][0]["folder"], true);
+    assert_eq!(shows["recent"], json!(["Drama", "Šíp & tieň"]));
+    assert_eq!(
+        server.0.lock().unwrap().calls[9].uri().path(),
+        "/kodi/Search/search-series"
+    );
+    server.json(json!({"menu":[
+        {"type":"video","title":"Pilot","url":"/Play/a/1/1"}
+    ]}));
+    let episodes = tv(json!({"action":"open","index":0}));
+    assert_eq!(episodes["screen"], "series");
+    assert_eq!(episodes["show"]["title"], "A series");
+    assert_eq!(episodes["items"][0]["code"], "S01E01");
+    assert_eq!(tv(json!({"action":"back"})), shows);
+    let other = tv(json!({"action":"load","tab":"library"}));
+    assert!(other.get("query").is_none());
+    assert_eq!(tv(tab.clone()), shows);
+    let cleared = tv(search("", false));
+    assert_eq!(cleared["recent"], shows["recent"]);
+    assert_eq!(cleared["items"], json!([]));
+    assert_eq!(server.count(), 11);
+    tv(json!({"action":"leave"}));
+    tv(json!({"action":"select","index":1}));
+    assert_eq!(tv(tab.clone())["recent"], json!([]));
+    tv(json!({"action":"leave"}));
+    tv(json!({"action":"select","index":0}));
+    assert_eq!(tv(tab)["recent"], shows["recent"]);
+}
+
+#[test]
+fn bookmarks_use_the_displayed_key_and_keep_library_rows_and_focus() {
+    let dir = tempdir().unwrap();
+    let server = Server::default();
+    let mut tv = kodi::scripted(viewer(&server, &dir));
+    let library = json!({"action":"load","tab":"library"});
+    let collections = |key: &Value| json!({"action":"collections","key":key});
+    let toggle = |key: &Value, revision, index| json!({"action":"bookmark","key":key,"revision":revision,"index":index});
+    server.json(json!({"menu":[
+        {"type":"video","title":"One","url":"/Play/1"},
+        {"type":"video","title":"Two","url":"/Play/2"},
+        {"type":"next","url":"/Search/search-movies?page=2"}
+    ]}));
+    let page = tv(json!({"action":"search","query":"Test","series":false}));
+    let first = &page["items"][0]["key"];
+    let second = &page["items"][1]["key"];
+    assert_eq!(page["items"][1]["canBookmark"], true);
+    assert_eq!(page["items"][1]["saved"], false);
+    assert_eq!(page["items"][2]["canBookmark"], false);
+    assert_eq!(
+        tv(collections(&page["items"][2]["key"]))["error"],
+        "unsupported"
+    );
+    let picker = tv(collections(second));
+    assert_eq!(picker["membership"], json!([false]));
+    assert_eq!(picker["revision"], 0);
+    assert_eq!(picker["title"], "Two");
+    assert!(!picker.to_string().contains("/Play"));
+    let saved = tv(toggle(second, 0, 0));
+    assert_eq!(saved["selected"], 1);
+    assert_eq!(saved["items"][1]["saved"], true);
+    assert_eq!(tv(toggle(first, 0, 0))["error"], "library_changed");
+    assert_eq!(tv(toggle(&json!("gone"), 1, 0))["error"], "library_changed");
+    assert_eq!(tv(toggle(first, 1, 0))["items"][0]["saved"], true);
+    let list = tv(library.clone());
+    assert_eq!(list["collectionCount"], 2);
+    assert_eq!(&list["items"][1]["key"], first);
+    let create = |name: &str, revision| json!({"action":"bookmark","key":first,"revision":revision,"name":name});
+    let inserted = tv(create("  Relax  ", 2));
+    assert_eq!(inserted["row"], 1);
+    assert_eq!(inserted["selected"], 1);
+    assert_eq!(inserted["collection"], list["collection"]);
+    assert_eq!(inserted["rows"][0], "Relax");
+    assert_eq!(tv(collections(first))["membership"], json!([true, true]));
+    assert_eq!(tv(create("relax", 3))["error"], "collection_name");
+    let removed = tv(toggle(first, 3, 1));
+    assert_eq!(removed["collectionCount"], 1);
+    assert_eq!(removed["selected"], 0);
+    assert_eq!(&removed["items"][0]["key"], second);
+    let search = tv(json!({"action":"load","tab":"search"}));
+    assert_eq!(search["items"][0]["saved"], true);
+    assert_eq!(tv(toggle(first, 4, 0))["items"][0]["saved"], false);
+    tv(json!({"action":"leave"}));
+    tv(json!({"action":"select","index":1}));
+    assert_eq!(tv(library)["collectionCount"], 0);
+    assert_eq!(server.count(), 7);
+}
+
+#[test]
+fn split_view_bookmarks_the_show_and_updates_the_parent_collection() {
+    let dir = tempdir().unwrap();
+    let server = Server::default();
+    let mut tv = kodi::scripted(viewer(&server, &dir));
+    server.json(json!({"menu":[
+        {"type":"dir","title":"Show","url":"/FGet/a"}
+    ]}));
+    let page = tv(json!({"action":"search","query":"Show","series":true}));
+    let key = &page["items"][0]["key"];
+    let toggle = |revision| json!({"action":"bookmark","key":key,"revision":revision,"index":0});
+    let pilot = json!({"menu":[
+        {"type":"video","title":"Pilot","url":"/Play/a/1/1"}
+    ]});
+    let open = json!({"action":"open","index":0});
+    server.json(pilot.clone());
+    let split = tv(open.clone());
+    assert_eq!(&split["show"]["key"], key);
+    assert_eq!(split["show"]["canBookmark"], true);
+    assert_eq!(split["items"][0]["canBookmark"], false);
+    let wrong =
+        tv(json!({"action":"collections","key":split["items"][0]["key"]}));
+    assert_eq!(wrong["error"], "library_changed");
+    let saved = tv(toggle(0));
+    assert_eq!(saved["show"]["saved"], true);
+    assert_eq!(saved["screen"], "series");
+    assert_eq!(tv(json!({"action":"back"}))["items"][0]["saved"], true);
+    let library = tv(json!({"action":"load","tab":"library"}));
+    assert_eq!(library["collectionCount"], 1);
+    assert_eq!(library["items"][0]["title"], "Show");
+    server.json(pilot);
+    assert_eq!(tv(open)["screen"], "series");
+    let removed = tv(toggle(1));
+    assert_eq!(removed["screen"], "series");
+    assert_eq!(removed["show"]["saved"], false);
+    assert_eq!(removed["collectionCount"], 0);
+    assert_eq!(tv(json!({"action":"back"}))["items"], json!([]));
 }

@@ -40,6 +40,19 @@ enum Command {
         #[serde(default)]
         refresh: bool,
     },
+    Search {
+        query: String,
+        series: bool,
+    },
+    Collections {
+        key: String,
+    },
+    Bookmark {
+        key: String,
+        revision: u64,
+        index: Option<usize>,
+        name: Option<String>,
+    },
     Preview,
     Poster {
         index: usize,
@@ -47,6 +60,10 @@ enum Command {
         preview: bool,
         #[serde(default)]
         wash: bool,
+    },
+    ShowPoster,
+    Season {
+        index: usize,
     },
     Open {
         index: usize,
@@ -73,6 +90,7 @@ enum Tab {
     Movies,
     Series,
     Library,
+    Search,
 }
 
 struct Session {
@@ -129,6 +147,8 @@ fn report(reply: &mut Value, error: Error, expired: bool) {
         Error::Response => "response",
         Error::Profile => "profile",
         Error::ProfileName => "profile_name",
+        Error::CollectionName => "collection_name",
+        Error::LibraryChanged => "library_changed",
         Error::Busy => "busy",
         Error::Agent => "agent",
         Error::NoStream => "no_stream",

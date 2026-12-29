@@ -122,7 +122,7 @@ for path in (preview / 'system/keymaps').glob('stream-cinema-*.xml'):
 desc = ET.parse(base / 'addon.xml').getroot()
 desc.set('id', skin_id)
 desc.set('name', 'Stream Cinema')
-desc.set('version', '0.3.0')
+desc.set('version', '0.4.0')
 desc.set('provider-name', 'Stream Cinema · based on Estuary by Team Kodi')
 meta = desc.find("./extension[@point='xbmc.addon.metadata']")
 for item in list(meta):
@@ -135,6 +135,25 @@ stage(dest / 'addon.xml', desc)
 includes = ET.parse(base / 'xml/Includes.xml').getroot()
 ET.SubElement(includes, 'include', file='Includes_SC.xml')
 stage(dest / 'xml/Includes.xml', includes)
+# Extend Estuary's fonts and palette only for Stream Cinema controls.
+fonts = ET.parse(base / 'xml/Font.xml').getroot()
+for family in fonts.findall('fontset'):
+    for name, size, style in (
+        ('SCMeta', 23, 'normal'), ('SCBody', 27, 'normal'), ('SCLabel', 26, 'bold'),
+        ('SCButton', 29, 'bold'), ('SCHeading', 36, 'bold'), ('SCTitle', 52, 'bold'),
+        ('SCDisplay', 62, 'bold'),
+    ):
+        font = ET.SubElement(family, 'font')
+        for tag, value in (('name', name), ('filename', 'Inter.ttf'), ('size', str(size)), ('style', style)):
+            ET.SubElement(font, tag).text = value
+stage(dest / 'xml/Font.xml', fonts)
+colors = ET.parse(base / 'colors/defaults.xml').getroot()
+for name, value in {
+    'SCInk': 'FF101319', 'SCMuted': 'FFB9C1CD', 'SCAccent': 'FFFF654B',
+    'SCTile': 'E6242932', 'SCActive': 'FF393E49', 'SCError': 'FFFFA28F',
+}.items():
+    ET.SubElement(colors, 'color', name=name).text = value
+stage(dest / 'colors/defaults.xml', colors)
 toast = ET.parse(base / 'xml/DialogNotification.xml').getroot()
 visible = toast.find('./controls/control/visible')
 visible.text = f'[{visible.text}] + !Window.IsActive(Home)'
@@ -146,7 +165,8 @@ for source, target in ((base, dest), (overrides, dest), (service, backend)):
             continue
         relative = path.relative_to(source)
         if source == base and (str(relative) in ('addon.xml', 'xml/Includes.xml',
-                                                 'xml/Startup.xml', 'xml/DialogNotification.xml')
+                                                 'xml/Startup.xml', 'xml/DialogNotification.xml',
+                                                 'xml/Font.xml', 'colors/defaults.xml')
                                or (overrides / relative).exists()):
             continue
         stage(target / relative, path)
