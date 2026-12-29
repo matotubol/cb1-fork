@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<includes>
+  <!-- The selected frame reuses the portrait at its original aspect ratio
+       with the same softened cover that colors the rest of the window. -->
+  <include name="SC_Feature">
+    <control type="image">
+      <left>8</left><top>8</top><width>688</width><height>387</height>
+      <texture colordiffuse="FF22262C">sc/hero.png</texture>
+    </control>
+    <control type="image">
+      <left>8</left><top>8</top><width>688</width><height>387</height>
+      <texture diffuse="sc/hero.png" colordiffuse="CCFFFFFF">$INFO[Window(Home).Property(sc.wash)]</texture>
+      <fadetime>180</fadetime>
+    </control>
+    <control type="label">
+      <left>52</left><top>8</top><width>600</width><height>387</height>
+      <align>center</align><aligny>center</aligny><font>font36_title</font>
+      <label>$INFO[ListItem.Label]</label><visible>String.IsEmpty(ListItem.Art(poster))</visible>
+    </control>
+    <control type="image">
+      <left>8</left><top>8</top><width>688</width><height>387</height>
+      <texture background="true">$INFO[ListItem.Art(poster)]</texture>
+      <aspectratio>keep</aspectratio><fadetime>145</fadetime>
+    </control>
+    <control type="progress">
+      <visible>Integer.IsGreater(ListItem.Property(progress),0)</visible>
+      <left>28</left><top>376</top><width>648</width><height>7</height>
+      <info>ListItem.Property(progress)</info>
+      <texturebg colordiffuse="72FFFFFF">colors/white.png</texturebg>
+      <overlaytexture />
+      <midtexture colordiffuse="FFFF432D">colors/white.png</midtexture>
+    </control>
+    <control type="image">
+      <visible>!String.IsEmpty(ListItem.Property(seen))</visible>
+      <left>617</left><top>32</top><width>52</width><height>52</height>
+      <texture colordiffuse="FF183C34">sc/pill.png</texture>
+    </control>
+    <control type="label">
+      <visible>!String.IsEmpty(ListItem.Property(seen))</visible>
+      <left>617</left><top>32</top><width>52</width><height>52</height><aligny>center</aligny>
+      <align>center</align><label>✓</label><textcolor>FF79F6CD</textcolor>
+    </control>
+  </include>
+  <include name="SC_Cover">
+    <control type="image">
+      <left>8</left><top>8</top><width>248</width><height>387</height>
+      <texture colordiffuse="FF20242A">sc/cover.png</texture>
+    </control>
+    <control type="label">
+      <visible>String.IsEmpty(ListItem.Art(poster))</visible>
+      <left>26</left><top>8</top><width>212</width><height>387</height>
+      <align>center</align><aligny>center</aligny><font>font25_title</font>
+      <textcolor>FFCCD1D9</textcolor><label>$INFO[ListItem.Label]</label>
+    </control>
+    <control type="image">
+      <left>8</left><top>8</top><width>248</width><height>387</height>
+      <texture background="true" diffuse="sc/cover.png">$INFO[ListItem.Art(poster)]</texture>
+      <aspectratio>scale</aspectratio><fadetime>145</fadetime>
+    </control>
+    <control type="progress">
+      <visible>Integer.IsGreater(ListItem.Property(progress),0)</visible>
+      <left>20</left><top>376</top><width>224</width><height>7</height>
+      <info>ListItem.Property(progress)</info>
+      <texturebg colordiffuse="72FFFFFF">colors/white.png</texturebg>
+      <overlaytexture />
+      <midtexture colordiffuse="FFFF432D">colors/white.png</midtexture>
+    </control>
+    <control type="image">
+      <visible>!String.IsEmpty(ListItem.Property(seen))</visible>
+      <left>195</left><top>22</top><width>46</width><height>46</height>
+      <texture colordiffuse="FF183C34">sc/pill.png</texture>
+    </control>
+    <control type="label">
+      <visible>!String.IsEmpty(ListItem.Property(seen))</visible>
+      <left>195</left><top>22</top><width>46</width><height>46</height>
+      <align>center</align><aligny>center</aligny>
+      <label>✓</label><textcolor>FF79F6CD</textcolor>
+    </control>
+  </include>
+  <include name="SC_PreviewCard">
+    <control type="image">
+      <left>8</left><top>4</top><width>264</width><height>390</height>
+      <texture colordiffuse="FF23272D">sc/cover.png</texture>
+    </control>
+    <control type="label">
+      <left>24</left><top>32</top><width>232</width><height>60</height>
+      <font>font12</font><textcolor>FFB7BAC0</textcolor><label>$INFO[ListItem.Label]</label>
+    </control>
+    <control type="image">
+      <left>8</left><top>4</top><width>264</width><height>390</height>
+      <texture diffuse="sc/cover.png" background="true">$INFO[ListItem.Art(poster)]</texture>
+      <aspectratio>scale</aspectratio><fadetime>145</fadetime>
+    </control>
+  </include>
+  <include name="SC_Source">
+    <definition>
+      <control type="label">
+        <left>36</left><width>420</width><height>84</height><aligny>center</aligny>
+        <label>$INFO[ListItem.Label]</label><font>font30_title</font>
+        <textcolor>$PARAM[color]</textcolor>
+      </control>
+      <control type="label">
+        <left>472</left><width>674</width><height>84</height><aligny>center</aligny><align>right</align>
+        <label>$INFO[ListItem.Label2]</label><font>font12</font><textcolor>$PARAM[color]</textcolor>
+      </control>
+    </definition>
+  </include>
+</includes>

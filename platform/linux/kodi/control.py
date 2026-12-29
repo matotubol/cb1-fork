@@ -28,11 +28,13 @@ def main():
     # Do not silently dispatch controls to another Kodi instance.
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
         probe.bind(REMOTE)
-    window = Gtk.Window(title="Kodi CB1 · LG TV")
+    GLib.set_prgname(os.environ["KODI_DESKTOP_ID"])
+    GLib.set_application_name('Stream Cinema')
+    window = Gtk.Window(title="Stream Cinema · LG TV")
     layout = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
     for edge in ("top", "bottom", "start", "end"):
         getattr(layout, "set_margin_" + edge)(18)
-    layout.append(Gtk.Label(label="Focus this window to control Kodi on the LG."))
+    layout.append(Gtk.Label(label="Ovládanie televízora LG · šípky a Enter"))
     keys = Gtk.EventControllerKey()
     keys.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
     window.add_controller(keys)
@@ -45,6 +47,9 @@ def main():
     def key_pressed(controller, keyval, code, state):
         if keyval in (Gdk.KEY_q, Gdk.KEY_Q) and state & Gdk.ModifierType.CONTROL_MASK:
             return stop()
+        if keyval in (Gdk.KEY_s, Gdk.KEY_S) and state & Gdk.ModifierType.ALT_MASK:
+            send("setup")
+            return True
         if state & (Gdk.ModifierType.ALT_MASK | Gdk.ModifierType.CONTROL_MASK |
                     Gdk.ModifierType.SUPER_MASK):
             return False
@@ -53,21 +58,24 @@ def main():
                "page_down": "pagedown", "escape": "escape"}.get(key, key)
         if key and (len(key) == 1 or key in {
                 "up", "down", "left", "right", "space", "enter", "backspace",
-                "escape", "pageup", "pagedown", "tab", "home", "end", "delete"}):
+                "escape", "pageup", "pagedown", "tab", "home", "end", "delete",
+                "f1", "f2", "f3", "f4"}):
             send(key)
             return True
         return False
 
     keys.connect("key-pressed", key_pressed)
     for row in [[("←", "left"), ("↑", "up"), ("OK", "enter"), ("↓", "down"), ("→", "right")],
-                [("Back", "backspace"), ("Play / Pause", "space"), ("Stop", "x"), ("Info", "o")]]:
+                [("Späť", "backspace"), ("Prehrať / Pauza", "space")],
+                [("Stop · F1", "f1"), ("Info · F2", "f2"), ("Titulky · F3", "f3"),
+                 ("Nastavenia Kodi · F4", "f4")]]:
         buttons = Gtk.Box(spacing=6)
         for label, key in row:
             button = Gtk.Button(label=label, hexpand=True)
             button.connect("clicked", lambda _, k=key: send(k))
             buttons.append(button)
         layout.append(buttons)
-    close = Gtk.Button(label="Quit Kodi and return TV to GNOME  ·  Ctrl+Q")
+    close = Gtk.Button(label="Ukončiť a vrátiť TV do GNOME  ·  Ctrl+Q")
     layout.append(close)
     window.set_child(layout)
     loop = GLib.MainLoop()

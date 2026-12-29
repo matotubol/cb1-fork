@@ -1,10 +1,10 @@
 # Working in CB1 Fork
 
 - Read README.md and check both the workspace and xbmc Git status.
-- Keep the home screen under addons/skin.videoengine. Inherit playback,
+- Keep the home screen under addons/skin.stream-cinema. Inherit playback,
   subtitles, settings and the native CB1 information panels from Kodi.
-- Keep navigation local. A future Rust service should own authentication,
-  catalog caching and phone pairing. Never log signed playback URLs or
+- Keep navigation local. The Rust service owns authentication,
+  catalog caching and future phone pairing. Never log signed playback URLs or
   credentials, and keep private data under local/.
 - Use original streams. No server transcode, audio re-encoding or burned
   subtitles. Preserve the existing Kodi output checks.

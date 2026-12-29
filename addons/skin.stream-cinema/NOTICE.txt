@@ -1,0 +1,8 @@
+Stream Cinema replaces the home screen, keyboard and power menu.
+The skin is assembled over Estuary from the selected Kodi build.
+See LICENSE.txt for the original Estuary credits and licence terms.
+The original dusk backdrop was generated with OpenAI imagegen.
+
+The built-in imagegen tool created media/sc/dusk.png with this prompt.
+
+Create an original widescreen 16:9 film still, edge to edge, no text. On the RIGHT third, the small full-body silhouette of a solitary explorer in a long dark coat viewed from behind at the edge of a black rocky ridge, looking out across a vast mountain valley drowned in mist at dusk. On the far right horizon, a prominent glowing coral red-orange setting sun disk, reflected through winding water and bands of atmospheric fog. Immense sweeping jagged peaks. Restrained sci-fi neo-noir drama, film grain, deep petrol-blue black shadows, thin warm rim light, anamorphic cinematography, stunning photoreal depth and scale. The entire left 50 percent must be very dark almost black quiet negative space formed by a shadowy foreground cliff and deep sky for later interface overlay. Put ALL the light and action in the right half. No frames, no letters, no UI, no logos.

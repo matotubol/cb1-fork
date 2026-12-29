@@ -24,10 +24,10 @@ fi
 # Queries must never acquire the TV or create a new profile.
 cb=$kd/native
 mode=lease
-skin=skin.estuary
+skin=skin.stream-cinema
 while (( $# )); do
     case "$1" in
-        --skin) skin=skin.videoengine ;;
+        --skin) ;; # Compatibility alias. Stream Cinema is now the default.
         --windowed) mode=windowed ;;
         --tv) mode=tv ;;
         --lease) mode=lease ;;
@@ -38,12 +38,6 @@ while (( $# )); do
     esac
     shift
 done
-export KODI_HOME=$kd/install/share/kodi
-if [[ $skin == skin.videoengine && $mode != query ]]; then
-    "$root/skin" --revision "$revision" --stage
-    export KODI_HOME=$kd/skin-home
-    profiles=$profiles/skin
-fi
 profile=$profiles/kodi
 case "$mode" in
     windowed) opts=(--windowing=wayland --audio-backend=alsa+pulseaudio) ;;
@@ -56,16 +50,36 @@ export KODI_DATA=${VE_KODI_DATA:-$profile}
 export KODI_TEMP=$KODI_DATA/temp
 libs=$kd/prefix/lib:$kd/sysroot/usr/lib/x86_64-linux-gnu:$cb/lib
 if [[ $mode == query ]]; then
+    export KODI_HOME=$kd/install/share/kodi
     export LD_LIBRARY_PATH=$libs
     exec "$KODI_BIN_HOME/kodi.bin" "$1"
 fi
+# All display modes share one private session. Never import into a test
+# or candidate profile, even when testing the active revision.
+export SC_DATA=$profiles/stream-cinema
+export SC_LEGACY=
+if [[ -n ${VE_KODI_DATA:-} ]]; then
+    SC_DATA=$(realpath -m "$KODI_DATA/stream-cinema")
+elif [[ $profiles == "$root/local" ]]; then
+    SC_LEGACY=$HOME/.local/share/videoengine/stream-cinema
+fi
+# Hold this across exec (including the display broker) so a second click
+# cannot create another window or request a lease before the add-on starts.
+mkdir -p "$(dirname "$SC_DATA")"
+exec 8>>"$SC_DATA.launch.lock"
+if ! flock --nonblock 8; then
+    echo "Stream Cinema is already running for this profile." >&2
+    exit 0
+fi
+"$root/skin" --revision "$revision" --stage
+export KODI_HOME=$kd/stream-home
+export KODI_WINDOW_TITLE="Stream Cinema"
+export KODI_DESKTOP_ID=org.streamcinema.StreamCinema
 mkdir -p "$KODI_DATA/userdata" "$KODI_TEMP"
 settings=$KODI_DATA/userdata/guisettings.xml
 # Previewing a skin alongside the leased player needs a separate local RPC port.
 if [[ $mode == windowed && ! -e $KODI_DATA/userdata/advancedsettings.xml ]]; then
-    port=19878
-    if [[ $skin == skin.videoengine ]]; then port=19888; fi
-    echo "<advancedsettings><jsonrpc><tcpport>$port</tcpport></jsonrpc></advancedsettings>" > "$KODI_DATA/userdata/advancedsettings.xml"
+    echo "<advancedsettings version=\"4\"><jsonrpc><tcpport>19878</tcpport></jsonrpc></advancedsettings>" > "$KODI_DATA/userdata/advancedsettings.xml"
 fi
 if [[ $mode == lease ]]; then
     # A stock GBM binary would enumerate the entire card instead.

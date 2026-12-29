@@ -1,0 +1,340 @@
+#!/usr/bin/python3 -IB
+"""Exercise the actual startup skin on a private, software-only Weston display."""
+import contextlib
+import fcntl
+import json
+import os
+from pathlib import Path
+import shutil
+import socket
+import sqlite3
+import subprocess
+import sys
+import tempfile
+import time
+
+root = Path(__file__).resolve().parents[3]
+target = root / 'target'
+prefix = target / 'qa/usr'
+if not (prefix / 'bin/weston').is_file():
+    prefix = Path('/usr')
+weston = prefix / 'bin/weston'
+if not weston.is_file():
+    sys.exit('Install Weston to run the optional headless interface test.')
+lib = prefix / 'lib/x86_64-linux-gnu'
+backend = next(lib.glob('libweston-*/headless-backend.so'))
+shell = lib / 'weston/kiosk-shell.so'
+os.umask(0o077)
+
+
+def until(test):
+    deadline = time.monotonic() + 20
+    while time.monotonic() < deadline:
+        if test():
+            return
+        time.sleep(0.08)
+    raise TimeoutError('Timed out waiting for Stream Cinema')
+
+
+@contextlib.contextmanager
+def run(args, env):
+    proc = subprocess.Popen(args, env=env, cwd=root, stdout=subprocess.DEVNULL,
+                            stderr=subprocess.DEVNULL)
+    try:
+        yield proc
+    finally:
+        if proc.poll() is None:
+            proc.terminate()
+            try:
+                proc.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.wait()
+
+
+def test(data, env, signed_in):
+    private = data / 'stream-cinema'
+    private.mkdir(parents=True)
+    # A durable rate limit makes even an accidental provider request fail locally.
+    db = sqlite3.connect(private / 'stream-cinema.sqlite')
+    db.execute('CREATE TABLE profile(name TEXT PRIMARY KEY, value BLOB NOT NULL)')
+    db.execute("INSERT INTO profile VALUES('wait',?)", (b'9999999999',))
+    if signed_in:
+        auth = dict(uid='test-device', session='test', token='0' * 32,
+                    tv_user='fixture', account_key='tv/fixture', ready=True)
+        db.execute("INSERT INTO profile VALUES('auth',?)", (json.dumps(auth).encode(),))
+        menu = {'/': {'menu': []}}
+        for name in ('FMovies', 'FSeries'):
+            path = '/' + name
+            menu['/']['menu'].append(dict(type='dir', title=name, url=path))
+            menu[path] = dict(menu=[])
+            for shelf in ('latest', 'popular', 'trending'):
+                folder = path + '/' + shelf
+                menu[path]['menu'].append(dict(type='dir', title=shelf, url=folder))
+                menu[folder] = dict(menu=[
+                    dict(type='video', title='One', url='/Play/1'),
+                    dict(type='video', title='Two', url='/Play/2')
+                ] if name == 'FMovies' else [dict(type='dir', title='Show', url='/FGet/1')])
+        menu['/FGet/1'] = dict(menu=[dict(type='dir', title='Season', url='/FGet/1/1',
+                                         info={'season': 1})])
+        menu['/FGet/1/1'] = dict(menu=[dict(type='video', title='Pilot', url='/Play/1/1/1')])
+        for path in ('/Play/2', '/Play/1/1/1'):
+            menu[path] = dict(strms=[
+                dict(provider='kraska', url='/source/a', quality='2160p', vinfo='DV'),
+                dict(provider='kraska', url='/source/b', quality='1080p'),
+                dict(provider='kraska', url='/source/c', transcoded=True),
+            ])
+        (private / 'menu.1.json').write_text(json.dumps(menu))
+    db.commit()
+    db.close()
+    with socket.socket() as sock:
+        sock.bind(('127.0.0.1', 0))
+        port = sock.getsockname()[1]
+    userdata = data / 'userdata'
+    userdata.mkdir()
+    # A fresh Kodi profile can otherwise wait for an add-on mirror during Quit.
+    (userdata / 'advancedsettings.xml').write_text(f'''<advancedsettings version="4">
+      <jsonrpc><tcpport>{port}</tcpport></jsonrpc>
+      <setting id="general.addonupdates">2</setting>
+      <setting id="services.esenabled">true</setting>
+      <setting id="services.esallinterfaces">false</setting>
+      <setting id="services.esport">{port}</setting>
+    </advancedsettings>''')
+    # Reuse an existing development profile that previously selected Estuary.
+    (userdata / 'guisettings.xml').write_text('''<settings version="4">
+      <setting id="lookandfeel.skin">skin.estuary</setting>
+      <setting id="audiooutput.guisoundmode">0</setting>
+      <setting id="audiooutput.guisoundvolume">0</setting>
+      <setting id="audiooutput.passthrough">false</setting>
+      <setting id="videoscreen.screenmode">WINDOW</setting>
+    </settings>''')
+
+    def rpc(method, **params):
+        with socket.create_connection(('127.0.0.1', port), 2) as sock:
+            sock.sendall(json.dumps(dict(jsonrpc='2.0', method=method, id=1, params=params)).encode())
+            data = b''
+            while chunk := sock.recv(16384):
+                data += chunk
+                try:
+                    return json.loads(data)['result']
+                except json.JSONDecodeError:
+                    continue
+        raise RuntimeError('Test RPC closed')
+
+    def wait(key, expected):
+        until(lambda: rpc('XBMC.GetInfoLabels', labels=[key])[key] == expected)
+
+    def focus(number):
+        wait('System.CurrentControlID', str(number))
+
+    def press(key='Select'):
+        assert rpc('Input.' + key) == 'OK'
+        time.sleep(0.12)
+
+    def test_remote():
+        # Send the same KB packets as the HP remote to the isolated process.
+        sys.path.insert(0, str(target / sys.argv[1] / 'install/lib/kodi'))
+        from xbmcclient import PacketBUTTON
+
+        def key(name):
+            with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sender:
+                PacketBUTTON(repeat=0, down=1, queue=1, map_name='KB',
+                             button_name=name).send(sender, ('127.0.0.1', port), uid=0)
+            time.sleep(0.18)
+
+        def window(number):
+            until(lambda: rpc('GUI.GetProperties', properties=['currentwindow'])
+                  ['currentwindow']['id'] == number)
+
+        for name, control in [('down', 102), ('up', 101), ('up', 901),
+                              ('right', 900), ('left', 901), ('enter', 9000),
+                              ('backspace', 901), ('down', 101), ('f4', 9000),
+                              ('backspace', 101)]:
+            key(name)
+            focus(control)
+        if not shutil.which('ffmpeg'):
+            print('Skipping playback key test (no host ffmpeg).')
+            return
+        # Generate a silent pattern with an embedded, selectable subtitle.
+        subtitle, video = data / 'sample.srt', data / 'movie.mkv'
+        subtitle.write_text('1\n00:00:00,000 --> 00:00:29,000\nStream Cinema\n')
+        subprocess.run(['ffmpeg', '-v', 'error', '-nostdin', '-f', 'lavfi', '-i',
+                        'color=size=320x180:rate=24:duration=30', '-i', subtitle,
+                        '-c:v', 'mpeg4', '-c:s', 'copy', '-an', video], check=True, env=env)
+        assert rpc('Player.Open', item={'file': str(video)}) == 'OK'
+        window(12005)
+        until(lambda: rpc('Player.GetProperties', playerid=1, properties=['time'])
+              ['time']['seconds'] > 0)
+        for speed in (0, 1):
+            key('space')
+            until(lambda: rpc('Player.GetProperties', playerid=1, properties=['speed'])
+                  ['speed'] == speed)
+        for name, dialog in [('f2', 10116), ('f3', 12302)]:
+            key(name)
+            window(dialog)
+            key('backspace')
+            window(12005)
+        key('f1')
+        until(lambda: rpc('Player.GetActivePlayers') == [])
+        window(10000)
+        focus(101)
+        print('Flirc navigation, settings, pause/resume, Player Info, subtitle picker and stop passed.')
+
+    def settings_round_trip(previous):
+        press('Up')
+        focus(901)
+        press('Right')
+        focus(900)
+        press('Left')
+        focus(901)
+        press()
+        focus(9000)
+        if previous == 101:
+            # Inspect the actual CB1 controls without changing any settings.
+            press('Down')
+            wait('System.CurrentControl', 'Player')
+            press()
+            wait('System.CurrentControl', 'Videos')
+            press('Down')
+            wait('System.CurrentControl', 'CB1 Playback')
+            press('Right')
+            wait('System.CurrentControl', 'HDMI formats by circuit')
+            press('Down')
+            wait('System.CurrentControl', 'Dolby Vision default playback')
+            press('Back')
+            focus(9001)
+        press('Back')
+        focus(901)
+        press('Down')
+        focus(previous)
+
+    command = [root / 'kodi', '--revision', sys.argv[1], '--windowed']
+    with run(command, dict(env, VE_KODI_DATA=str(data))) as proc:
+        log = data / 'temp/kodi.log'
+        until(lambda: log.exists() and 'JSONRPC Server: Successfully initialized' in log.read_text())
+        # Only send commands to our own child. Never signal another Kodi session.
+        for protocol, state in [('tcp', '0A'), ('udp', '07')]:
+            inode = next(row.split()[9] for row in Path('/proc/net', protocol).read_text().splitlines()[1:]
+                         if row.split()[1] == f'0100007F:{port:04X}' and row.split()[3] == state)
+            for fd in Path(f'/proc/{proc.pid}/fd').iterdir():
+                with contextlib.suppress(FileNotFoundError):
+                    if os.readlink(fd) == f'socket:[{inode}]':
+                        break
+            else:
+                raise RuntimeError(f'Test {protocol} socket does not belong to this Kodi process')
+        # Fail before sending any navigation keys if Kodi ignored the mute.
+        assert rpc('Settings.GetSettingValue', setting='audiooutput.guisoundmode')['value'] == 0
+        # Check the real binary retained the launcher's lock across exec.
+        with (data / 'stream-cinema.launch.lock').open() as lock:
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                pass
+            else:
+                raise RuntimeError('Kodi lost its single-instance lock')
+        if signed_in:
+            focus(201)
+            press()
+            focus(300)
+            rpc('Input.SendText', text='Alex', done=True)
+            focus(200)
+            settings_round_trip(200)
+            press()
+            focus(301)
+            for i, tab in enumerate(('movies', 'series', 'library')):
+                if i:
+                    press('Right')
+                wait('Window(Home).Property(sc.tab)', tab)
+                wait('Container(312).NumItems', ('2', '1', '0')[i])
+                if tab == 'library':
+                    continue
+                if tab == 'series':
+                    settings_round_trip(302)
+                press('Down')
+                focus(310)
+                if tab == 'movies':
+                    wait('Container(314).NumItems', '2')
+                    press('Right')
+                    wait('Container(312).CurrentItem', '2')
+                    press('Right')
+                    wait('Container(312).CurrentItem', '2')  # no wrap
+                    for direction, title in [('Down', 'Obľúbené filmy'), ('Down', 'Filmy v kurze'),
+                                             ('Up', 'Obľúbené filmy'), ('Up', 'Nové filmy')]:
+                        press(direction)
+                        wait('Window(Home).Property(sc.shelf)', title)
+                    wait('Container(312).CurrentItem', '2')
+                else:
+                    press()
+                    wait('Container(312).ListItem.Label', 'Séria 01')
+                    press()
+                    wait('Container(312).ListItem.Label', 'S01E01  ·  Pilot')
+                press()
+                focus(320)
+                wait('Container(320).NumItems', '2')
+                wait('Container(320).ListItem.Label', '4K DV')
+                press('Down')
+                wait('Container(320).ListItem.Label', '1080p')
+                press('Back')
+                focus(310)
+                if tab == 'series':
+                    press('Back')
+                    wait('Container(312).ListItem.Label', 'Séria 01')
+                    press('Back')
+                    wait('Container(312).ListItem.Label', 'Show')
+                else:
+                    wait('Container(312).ListItem.Label', 'Two')
+                press('Back')
+                focus(301 + i)
+            press('Back')
+            focus(200)
+        else:
+            focus(101)
+            test_remote()
+            settings_round_trip(101)
+            for number in (102, 103):
+                press()
+                focus(300)
+                press('Left')
+                focus(100)
+                press()
+                press('Left')
+                focus(300)
+                press()
+                focus(number)
+            wait('Window(Home).Property(sc.mask)', '••••••••')
+            press()
+            focus(102)
+            wait('Window(Home).Property(sc.mask)', '')
+            until(lambda: 'požiadaviek' in rpc('XBMC.GetInfoLabels', labels=[
+                'Window(Home).Property(sc.error)'])['Window(Home).Property(sc.error)'])
+        press('Back')
+        focus(410)
+        time.sleep(0.25)  # Let the modal finish opening before the confirmation.
+        press()
+        assert proc.wait(timeout=8) == 0
+        lines = log.read_text()
+        assert all('skin.stream-cinema/' in line for line in lines.splitlines() if 'load skin from:' in line)
+        assert not any(e in lines for e in ('Skin has invalid include', 'PythonToCppException',
+                                              'Stream Cinema service failure', 'Loading skin file: MyVideoNav'))
+
+
+with tempfile.TemporaryDirectory(dir=target) as folder:
+    tmp = Path(folder)
+    # Weston isolates video only. Use a private ALSA device list and keep
+    # libpulse away from the desktop server, including during startup.
+    alsa = tmp / 'asound.conf'
+    alsa.write_text('pcm.default { type null }\n')
+    env = dict(os.environ, XDG_RUNTIME_DIR=folder, WAYLAND_DISPLAY='sc-display',
+               ALSA_CONFIG_PATH=str(alsa), PULSE_SERVER=f'unix:{tmp}/no-pulse',
+               DBUS_SESSION_BUS_ADDRESS=f'unix:path={tmp}/no-desktop-bus',
+               LIBGL_ALWAYS_SOFTWARE='1')
+    for name in ('DISPLAY', 'WAYLAND_SOCKET', 'KODI_DRM_LEASE_FD', 'VE_DRM_LEASE_FD'):
+        env.pop(name, None)
+    compositor = dict(env, LD_LIBRARY_PATH=f'{lib}:{lib}/weston',
+                      WESTON_MODULE_MAP=f'headless-backend.so={backend}')
+    with run([weston, '--no-config', '--backend=headless', '--renderer=pixman',
+              f'--shell={shell}', '--width=1280', '--height=720', '--socket=sc-display'], compositor):
+        until((tmp / 'sc-display').is_socket)
+        test(tmp / 'login', env, False)
+        test(tmp / 'catalog', env, True)
+print('Headless Kodi login, masked input, throttling, profiles, shelves, series, source selection, CB1 settings and clean exit passed.')

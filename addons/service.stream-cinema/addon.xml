@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<addon id="service.stream-cinema" name="Stream Cinema" version="0.2.0" provider-name="Stream Cinema">
+  <requires><import addon="xbmc.python" version="3.0.0" /></requires>
+  <extension point="xbmc.service" library="service.py" />
+  <extension point="xbmc.addon.metadata">
+    <summary lang="en_GB">Local Stream Cinema account and catalog service</summary>
+    <platform>linux</platform>
+  </extension>
+</addon>

@@ -1,0 +1,205 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<includes>
+  <include name="SC_Catalog">
+    <control type="group">
+      <visible>String.IsEqual(Window(Home).Property(sc.screen),catalog)</visible>
+      <animation effect="fade" time="180">Visible</animation>
+      <control type="group">
+        <top>69</top>
+        <include content="SC_Tab">
+          <param name="id" value="301"/><param name="x" value="640"/>
+          <param name="tab" value="movies"/><param name="left" value="900"/><param name="right" value="302"/>
+        </include>
+        <include content="SC_Tab">
+          <param name="id" value="302"/><param name="x" value="860"/>
+          <param name="tab" value="series"/><param name="left" value="301"/><param name="right" value="303"/>
+        </include>
+        <include content="SC_Tab">
+          <param name="id" value="303"/><param name="x" value="1080"/>
+          <param name="tab" value="library"/><param name="left" value="302"/><param name="right" value="304"/>
+        </include>
+        <control type="button" id="304">
+          <left>1305</left><width>265</width><height>76</height>
+          <label>$INFO[Window(Home).Property(sc.viewer)]</label>
+          <onleft>303</onleft><onright>901</onright><ondown>311</ondown>
+          <onclick>SetProperty(sc.action,leave,home)</onclick>
+          <onback>SetProperty(sc.action,leave,home)</onback><include>SC_Action</include>
+        </control>
+      </control>
+      <control type="label">
+        <visible>!String.IsEqual(Window(Home).Property(sc.tab),Window(Home).Property(sc.wanted))</visible>
+        <left>126</left><top>199</top><width>950</width><height>80</height>
+        <font>font40_title</font><label>$INFO[Window(Home).Property(sc.fetching)]</label>
+      </control>
+      <control type="group">
+        <visible>String.IsEqual(Window(Home).Property(sc.tab),Window(Home).Property(sc.wanted))</visible>
+        <animation effect="fade" time="160">Visible</animation>
+        <animation effect="slide" start="0,32" end="0,0" time="200" tween="sine" easing="out">Visible</animation>
+        <control type="label">
+          <left>126</left><top>177</top><width>1290</width><height>68</height>
+          <font>font40_title</font><label>$INFO[Window(Home).Property(sc.shelf)]</label>
+        </control>
+        <control type="label">
+          <visible>!String.IsEmpty(Window(Home).Property(sc.hasitems))</visible>
+          <right>131</right><top>183</top><width>290</width><height>50</height>
+          <align>right</align><font>font25_title</font>
+          <label>$INFO[Container(312).CurrentItem]   [COLOR 99FFFFFF]/   $INFO[Container(312).NumItems][/COLOR]</label>
+        </control>
+        <control type="label">
+          <left>126</left><top>343</top><width>1560</width><height>80</height>
+          <textcolor>FFBBC6D1</textcolor><label>$INFO[Window(Home).Property(sc.status)]</label>
+        </control>
+
+        <!-- A native fixed list owns scrolling. The remote acts on the fixed
+             feature frame, so binding new artwork never replaces focus. -->
+        <control type="group">
+          <visible>!String.IsEmpty(Window(Home).Property(sc.hasitems))</visible>
+          <control type="fixedlist" id="312">
+            <left>116</left><top>248</top><width>1804</width><height>405</height>
+            <enable>false</enable><focusposition>0</focusposition><preloaditems>2</preloaditems>
+            <orientation>horizontal</orientation><scrolltime tween="sine" easing="out">165</scrolltime>
+            <itemlayout height="405" width="264"><include>SC_Cover</include></itemlayout>
+            <focusedlayout height="405" width="704" infoupdate="120"><include>SC_Feature</include></focusedlayout>
+          </control>
+          <control type="image">
+            <visible>!String.IsEmpty(Container(312).ListItemNoWrap(5).Label)</visible>
+            <right>0</right><top>249</top><width>115</width><height>404</height>
+            <texture>sc/fade.png</texture>
+          </control>
+          <control type="label">
+            <left>126</left><top>662</top><width>1390</width><height>69</height>
+            <font>font45_title</font><label>$INFO[Container(312).ListItem.Label]</label>
+          </control>
+          <control type="label">
+            <left>126</left><top>733</top><width>1390</width><height>48</height>
+            <textcolor>FFD6D7DD</textcolor><font>font25_title</font>
+            <label>$INFO[Container(312).ListItem.Label2]</label>
+          </control>
+          <control type="textbox">
+            <left>126</left><top>786</top><width>1350</width><height>112</height>
+            <font>font12</font><textcolor>FFBCBCC4</textcolor>
+            <label>$INFO[Container(312).ListItem.Property(summary)]</label>
+            <visible>String.IsEmpty(Window(Home).Property(sc.error))</visible>
+          </control>
+        </control>
+        <control type="button" id="310">
+          <left>117</left><top>249</top><width>702</width><height>401</height>
+          <visible>!String.IsEmpty(Window(Home).Property(sc.hasitems))</visible>
+          <texturefocus border="22">sc/outline.png</texturefocus><texturenofocus />
+          <onleft condition="Integer.IsGreater(Container(312).CurrentItem,1)">Control.Move(312,-1)</onleft>
+          <onright condition="!String.IsEmpty(Container(312).ListItemNoWrap(1).Label)">Control.Move(312,1)</onright>
+          <onclick>SetProperty(sc.action,open.$INFO[Container(312).ListItem.Property(key)],home)</onclick>
+          <oninfo>SetProperty(sc.action,refresh,home)</oninfo>
+          <onup condition="!String.IsEmpty(Window(Home).Property(sc.previous))">SetProperty(sc.action,previous,home)</onup>
+          <ondown condition="!String.IsEmpty(Window(Home).Property(sc.next))">SetProperty(sc.action,next,home)</ondown>
+          <ondown condition="String.IsEmpty(Window(Home).Property(sc.next))">311</ondown>
+          <include>SC_Return</include>
+        </control>
+        <control type="button" id="311">
+          <left>1554</left><top>713</top><width>230</width><height>72</height>
+          <label>$INFO[Window(Home).Property(sc.refresh)]</label>
+          <onup condition="!String.IsEmpty(Window(Home).Property(sc.hasitems))">310</onup>
+          <onup condition="String.IsEmpty(Window(Home).Property(sc.hasitems)) + !String.IsEmpty(Window(Home).Property(sc.previous))">SetProperty(sc.action,previous,home)</onup>
+          <ondown condition="!String.IsEmpty(Window(Home).Property(sc.next))">SetProperty(sc.action,next,home)</ondown>
+          <include>SC_Return</include>
+          <onclick>SetProperty(sc.action,refresh,home)</onclick><include>SC_Action</include>
+        </control>
+        <control type="textbox">
+          <visible>String.IsEmpty(Window(Home).Property(sc.sourcesOpen))</visible>
+          <left>126</left><top>786</top><width>1350</width><height>112</height>
+          <textcolor>FFFF9B84</textcolor><label>$INFO[Window(Home).Property(sc.error)]</label>
+        </control>
+        <control type="group">
+          <visible>!String.IsEmpty(Window(Home).Property(sc.next))</visible>
+          <control type="label">
+            <left>126</left><top>904</top><width>1550</width><height>58</height>
+            <font>font32_title</font><label>$INFO[Window(Home).Property(sc.next)]</label>
+          </control>
+          <control type="list" id="314">
+            <enable>false</enable><left>116</left><top>971</top><width>1680</width><height>400</height>
+            <orientation>horizontal</orientation>
+            <itemlayout width="280" height="400"><include>SC_PreviewCard</include></itemlayout>
+            <focusedlayout width="280" height="400"><include>SC_PreviewCard</include></focusedlayout>
+          </control>
+          <control type="image">
+            <left>116</left><top>968</top><width>1680</width><height>112</height>
+            <texture colordiffuse="75060708">colors/white.png</texture>
+          </control>
+          <control type="button" id="315">
+            <left>116</left><top>898</top><width>1680</width><height>182</height>
+            <texturefocus colordiffuse="15FFFFFF">colors/white.png</texturefocus><texturenofocus />
+            <onclick>SetProperty(sc.action,next,home)</onclick><onup>310</onup>
+          </control>
+        </control>
+      </control>
+      <include>SC_Sources</include>
+      <control type="label">
+        <visible>!String.IsEmpty(Window(Home).Property(sc.busy))</visible>
+        <left>128</left><top>177</top><width>1470</width><height>62</height>
+        <font>font25_title</font><align>right</align><label>$INFO[Window(Home).Property(sc.busy)]</label>
+        <animation effect="fade" start="35" end="100" pulse="true" time="650" condition="true">Conditional</animation>
+      </control>
+    </control>
+  </include>
+  <include name="SC_Return">
+    <onup condition="String.IsEmpty(Window(Home).Property(sc.previous)) + String.IsEqual(Window(Home).Property(sc.wanted),movies)">301</onup>
+    <onup condition="String.IsEmpty(Window(Home).Property(sc.previous)) + String.IsEqual(Window(Home).Property(sc.wanted),series)">302</onup>
+    <onup condition="String.IsEmpty(Window(Home).Property(sc.previous))">303</onup>
+    <onback condition="!String.IsEmpty(Window(Home).Property(sc.nested))">SetProperty(sc.action,back,home)</onback>
+    <onback condition="String.IsEmpty(Window(Home).Property(sc.nested)) + String.IsEqual(Window(Home).Property(sc.wanted),movies)">301</onback>
+    <onback condition="String.IsEmpty(Window(Home).Property(sc.nested)) + String.IsEqual(Window(Home).Property(sc.wanted),series)">302</onback>
+    <onback condition="String.IsEmpty(Window(Home).Property(sc.nested))">303</onback>
+  </include>
+  <include name="SC_Sources">
+    <control type="group">
+      <visible>!String.IsEmpty(Window(Home).Property(sc.sourcesOpen))</visible>
+      <animation effect="fade" time="160">Visible</animation>
+      <control type="image">
+        <include>FullScreenDimensions</include><texture colordiffuse="DA030507">colors/white.png</texture>
+      </control>
+      <control type="image">
+        <left>320</left><top>204</top><width>1280</width><height>700</height>
+        <texture border="28" colordiffuse="FA202429">sc/surface.png</texture>
+      </control>
+      <control type="label">
+        <left>375</left><top>246</top><width>900</width><height>58</height>
+        <font>font36_title</font><label>$INFO[Window(Home).Property(sc.sources)]</label>
+      </control>
+      <control type="label">
+        <left>375</left><top>307</top><width>1150</width><height>48</height>
+        <font>font12</font><textcolor>FFBDC3CC</textcolor><label>$INFO[Window(Home).Property(sc.sourceTitle)]</label>
+      </control>
+      <control type="button" id="321">
+        <left>1330</left><top>238</top><width>210</width><height>63</height>
+        <label>$INFO[Window(Home).Property(sc.refresh)]</label><font>font25_title</font>
+        <ondown>320</ondown><onback>SetProperty(sc.action,back,home)</onback>
+        <onclick>SetProperty(sc.action,refresh,home)</onclick><include>SC_Action</include>
+      </control>
+      <control type="list" id="320">
+        <left>370</left><top>365</top><width>1180</width><height>420</height>
+        <onup>321</onup><ondown>noop</ondown><scrolltime tween="sine">135</scrolltime>
+        <onclick>SetProperty(sc.action,play.$INFO[ListItem.Property(index)],home)</onclick>
+        <onback>SetProperty(sc.action,back,home)</onback>
+        <itemlayout height="84" width="1180">
+          <include content="SC_Source"><param name="color" value="FFE9EDF2"/></include>
+        </itemlayout>
+        <focusedlayout height="84" width="1180">
+          <control type="image">
+            <width>1180</width><height>84</height><texture border="18">sc/surface.png</texture>
+          </control>
+          <include content="SC_Source"><param name="color" value="FF101218"/></include>
+        </focusedlayout>
+      </control>
+      <control type="label">
+        <left>380</left><top>805</top><width>1140</width><height>56</height>
+        <font>font12</font><textcolor>FFBDC3CC</textcolor>
+        <visible>String.IsEmpty(Window(Home).Property(sc.error))</visible>
+        <label>$INFO[Container(320).ListItem.Property(summary)]</label>
+      </control>
+      <control type="textbox">
+        <left>380</left><top>797</top><width>1140</width><height>86</height>
+        <font>font12</font><textcolor>FFFF9B84</textcolor><label>$INFO[Window(Home).Property(sc.error)]</label>
+      </control>
+    </control>
+  </include>
+</includes>

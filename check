@@ -10,6 +10,8 @@ rev=${1:-$(cat libreelec.rev)}
 /usr/bin/python3 -IB platform/linux/test-display-session.py
 ./platform/linux/kodi/test-lease "$rev"
 ./platform/linux/check-output --self-test
+export TMPDIR="$PWD/target"
+cargo test --workspace --locked
 zip=$(./skin --revision "$rev")
 python3 - "$zip" "$rev" <<'PY'
 import sys
@@ -17,13 +19,43 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 from zipfile import ZipFile
 
-base = Path('target') / sys.argv[2] / 'install/share/kodi/addons/skin.estuary'
+build = Path('target') / sys.argv[2]
+base = build / 'install/share/kodi/addons/skin.estuary'
 with ZipFile(sys.argv[1]) as archive:
     assert not archive.testzip()
-    assert all(n.startswith('skin.videoengine/') and '..' not in Path(n).parts for n in archive.namelist())
-    assert ET.fromstring(archive.read('skin.videoengine/addon.xml')).get('id') == 'skin.videoengine'
-    assert archive.read('skin.videoengine/xml/Home.xml') == Path('addons/skin.videoengine/xml/Home.xml').read_bytes()
-    for path in ['xml/Settings.xml','xml/VideoFullScreen.xml','xml/VideoOSD.xml','xml/DialogSeekBar.xml','LICENSE.txt']:
-        assert archive.read('skin.videoengine/'+path) == (base / path).read_bytes(), path
-print('Skin package and inherited playback and settings screens verified')
+    assert all(n.startswith('skin.stream-cinema/') and '..' not in Path(n).parts for n in archive.namelist())
+    skin = ET.fromstring(archive.read('skin.stream-cinema/addon.xml'))
+    assert skin.get('id') == 'skin.stream-cinema' and skin.get('name') == 'Stream Cinema'
+    assert archive.read('skin.stream-cinema/xml/Home.xml') == Path('addons/skin.stream-cinema/xml/Home.xml').read_bytes()
+    for path in ['xml/Settings.xml','xml/SettingsCategory.xml','xml/VideoFullScreen.xml',
+                 'xml/VideoOSD.xml','xml/DialogSeekBar.xml',
+                 'xml/DialogSubtitles.xml','LICENSE.txt']:
+        assert archive.read('skin.stream-cinema/'+path) == (base / path).read_bytes(), path
+home = build / 'stream-home'
+keys = ET.parse(home / 'system/keymaps/keyboard.xml')
+for key in ('setup', 's[@mod="alt"]'):
+    assert keys.findtext('global/keyboard/' + key) == 'ActivateWindow(Settings)'
+remote = ET.parse(home / 'system/keymaps/stream-cinema-flirc.xml')
+for index, action in enumerate(('Stop', 'PlayerProcessInfo', 'DialogSelectSubtitle',
+                                'ActivateWindow(Settings)'), start=1):
+    assert remote.findtext(f'global/keyboard/f{index}') == action
+manifest = {entry.text for entry in ET.parse(home / 'system/addon-manifest.xml').getroot()}
+assert {'skin.stream-cinema', 'service.stream-cinema'} <= manifest
+assert 'service.xbmc.versioncheck' not in manifest
+assert not (home / 'media/splash.jpg').exists()
+assert (home / 'media/cb1/DialogPlayerProcessInfo.xml').is_file()
+version = ET.parse('addons/service.stream-cinema/addon.xml').getroot().get('version')
+with ZipFile(home.parent / f'service.stream-cinema-{version}.zip') as archive:
+    assert not archive.testzip()
+    assert all(n.startswith('service.stream-cinema/') and '..' not in Path(n).parts for n in archive.namelist())
+    assert archive.getinfo('service.stream-cinema/bin/stream-cinema').external_attr >> 16 & 0o100
+    for name in ('service.py', 'slovak.py', 'catalog.py', 'player.py', 'sc-helper.py'):
+        compile(archive.read('service.stream-cinema/' + name), name, 'exec')
+print('Service, skin, inherited playback, subtitles, settings and CB1 panel verified')
 PY
+
+if [[ -x target/qa/usr/bin/weston || -x /usr/bin/weston ]]; then
+    ./platform/linux/kodi/test-stream-cinema "$rev"
+else
+    echo 'Skipping headless Kodi interface smoke test (Weston unavailable).'
+fi

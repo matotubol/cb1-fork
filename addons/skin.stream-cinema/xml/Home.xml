@@ -1,0 +1,165 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<window>
+  <defaultcontrol>900</defaultcontrol>
+  <backgroundcolor>FF080C11</backgroundcolor>
+  <controls>
+    <control type="image">
+      <visible>!String.IsEqual(Window(Home).Property(sc.screen),catalog)</visible>
+      <include>FullScreenDimensions</include><texture>sc/dusk.png</texture>
+    </control>
+    <control type="group">
+      <visible>String.IsEqual(Window(Home).Property(sc.screen),catalog)</visible>
+      <control type="image">
+        <include>FullScreenDimensions</include>
+        <texture background="true">$INFO[Window(Home).Property(sc.wash)]</texture>
+        <fadetime>180</fadetime>
+      </control>
+      <control type="image">
+        <include>FullScreenDimensions</include><texture>sc/shade.png</texture>
+      </control>
+    </control>
+    <control type="image">
+      <left>118</left><top>72</top><width>70</width><height>70</height><texture>sc/mark.png</texture>
+    </control>
+    <control type="label">
+      <left>201</left><top>68</top><width>395</width><height>78</height><aligny>center</aligny>
+      <font>font36_title</font><label>Stream Cinema</label>
+    </control>
+
+    <!-- Native settings and power remain available even before sign-in. -->
+    <control type="button" id="901">
+      <left>1600</left><label>Nastavenia Kodi</label>
+      <texturefocus border="20">sc/active.png</texturefocus>
+      <onleft condition="String.IsEqual(Window(Home).Property(sc.screen),catalog)">304</onleft>
+      <onright>900</onright>
+      <onclick>ActivateWindow(Settings)</onclick>
+      <include>SC_Utility</include>
+    </control>
+    <control type="image">
+      <left>1620</left><top>84</top><width>46</width><height>46</height><texture>icons/settings.png</texture>
+    </control>
+    <control type="button" id="900">
+      <left>1706</left><label>Vypnutie</label>
+      <texturefocus border="18" colordiffuse="FFDE4329">sc/surface.png</texturefocus>
+      <onleft>901</onleft>
+      <onright condition="String.IsEqual(Window(Home).Property(sc.screen),catalog)">301</onright>
+      <onclick>ActivateWindow(shutdownmenu)</onclick>
+      <include>SC_Utility</include>
+    </control>
+    <control type="image">
+      <left>1730</left><top>88</top><width>38</width><height>38</height><texture>sc/power.png</texture>
+    </control>
+
+    <control type="group">
+      <left>146</left><top>282</top>
+      <visible>String.IsEqual(Window(Home).Property(sc.screen),loading)</visible>
+      <control type="label">
+        <width>750</width><height>90</height><font>font37</font><label>$INFO[Window(Home).Property(sc.loading)]</label>
+        <animation effect="fade" start="50" end="100" time="800" pulse="true" condition="true">Conditional</animation>
+      </control>
+    </control>
+
+    <control type="group">
+      <left>146</left><top>277</top>
+      <visible>String.IsEqual(Window(Home).Property(sc.screen),login)</visible>
+      <animation effect="fade" time="180">Visible</animation>
+      <control type="label">
+        <width>770</width><height>100</height><font>font_MainMenu</font><label>$INFO[Window(Home).Property(sc.welcome)]</label>
+      </control>
+      <control type="label">
+        <top>104</top><width>740</width><height>70</height><textcolor>FFC1CAD2</textcolor>
+        <label>$INFO[Window(Home).Property(sc.intro)]</label>
+      </control>
+      <include content="SC_Field">
+        <param name="id" value="101"/><param name="y" value="198"/><param name="value" value="SC_User"/>
+        <param name="icon" value="sc/user.png"/><param name="action" value="username"/>
+        <param name="up" value="901"/><param name="down" value="102"/>
+      </include>
+      <include content="SC_Field">
+        <param name="id" value="102"/><param name="y" value="316"/><param name="value" value="SC_Password"/>
+        <param name="icon" value="sc/lock.png"/><param name="action" value="password"/>
+        <param name="up" value="101"/><param name="down" value="103"/>
+      </include>
+      <control type="button" id="103">
+        <top>452</top><height>98</height><width>610</width>
+        <label>$INFO[Window(Home).Property(sc.login)]</label>
+        <font>font32_title</font><align>center</align><textoffsetx>0</textoffsetx>
+        <texturefocus border="18">sc/surface.png</texturefocus><focusedcolor>FF13161C</focusedcolor>
+        <texturenofocus border="18" colordiffuse="FFE53925">sc/surface.png</texturenofocus>
+        <onup>102</onup><ondown>900</ondown><onback>ActivateWindow(shutdownmenu)</onback>
+        <onclick>SetProperty(sc.action,login,home)</onclick><include>SC_Focus</include>
+      </control>
+      <control type="image">
+        <left>536</left><top>483</top><width>36</width><height>36</height>
+        <texture>sc/next.png</texture><visible>!Control.HasFocus(103)</visible>
+      </control>
+    </control>
+
+    <control type="group">
+      <left>146</left><top>310</top>
+      <visible>String.IsEqual(Window(Home).Property(sc.screen),retry) | String.IsEqual(Window(Home).Property(sc.screen),error)</visible>
+      <control type="label">
+        <width>820</width><height>92</height><font>font45_title</font><label>$INFO[Window(Home).Property(sc.retryTitle)]</label>
+      </control>
+      <control type="textbox">
+        <top>95</top><width>720</width><height>148</height>
+        <textcolor>FFFF9B84</textcolor><label>$INFO[Window(Home).Property(sc.error)]</label>
+      </control>
+      <control type="button" id="110">
+        <top>258</top><label>$INFO[Window(Home).Property(sc.retry)]</label>
+        <onup>901</onup><ondown>202</ondown><onclick>SetProperty(sc.action,retry,home)</onclick>
+        <onback>ActivateWindow(shutdownmenu)</onback>
+        <include>SC_Action</include>
+      </control>
+    </control>
+
+    <control type="group">
+      <left>146</left><top>221</top>
+      <visible>String.IsEqual(Window(Home).Property(sc.screen),profiles)</visible>
+      <animation effect="fade" time="180">Visible</animation>
+      <control type="label">
+        <width>740</width><height>105</height><font>font_MainMenu</font>
+        <label>$INFO[Window(Home).Property(sc.profiles)]</label>
+      </control>
+      <control type="textbox">
+        <visible>String.IsEmpty(Window(Home).Property(sc.hasprofiles))</visible>
+        <top>130</top><width>640</width><height>150</height><textcolor>FFC1CAD2</textcolor>
+        <label>$INFO[Window(Home).Property(sc.firstViewer)]</label>
+      </control>
+      <control type="list" id="200">
+        <visible>!String.IsEmpty(Window(Home).Property(sc.hasprofiles))</visible>
+        <top>118</top><width>610</width><height>336</height>
+        <scrolltime tween="sine">160</scrolltime>
+        <onup>901</onup><ondown>201</ondown><onback>ActivateWindow(shutdownmenu)</onback>
+        <onclick>SetProperty(sc.action,select.$INFO[ListItem.Property(index)],home)</onclick>
+        <itemlayout height="112" width="610"><include>SC_Profile</include></itemlayout>
+        <focusedlayout height="112" width="610">
+          <include>SC_Profile</include>
+          <control type="image">
+            <left>7</left><top>6</top><width>587</width><height>100</height>
+            <texture border="18">sc/outline.png</texture>
+          </control>
+        </focusedlayout>
+      </control>
+      <control type="button" id="201">
+        <top>485</top><label>$INFO[Window(Home).Property(sc.add)]</label>
+        <onup condition="!String.IsEmpty(Window(Home).Property(sc.hasprofiles)) + String.IsEqual(Window(Home).Property(sc.screen),profiles)">200</onup><onup>901</onup><ondown>202</ondown>
+        <onback>ActivateWindow(shutdownmenu)</onback>
+        <onclick>SetProperty(sc.action,add,home)</onclick><include>SC_Action</include>
+      </control>
+    </control>
+    <control type="button" id="202">
+      <visible>String.IsEqual(Window(Home).Property(sc.screen),profiles) | String.IsEqual(Window(Home).Property(sc.screen),retry)</visible>
+      <left>146</left><top>803</top><label>$INFO[Window(Home).Property(sc.logout)]</label>
+      <onup condition="String.IsEqual(Window(Home).Property(sc.screen),profiles)">201</onup><onup>110</onup><ondown>900</ondown>
+      <onback>ActivateWindow(shutdownmenu)</onback>
+      <onclick>SetProperty(sc.action,logout,home)</onclick><include>SC_Action</include>
+    </control>
+    <control type="textbox">
+      <visible>String.IsEqual(Window(Home).Property(sc.screen),login) | String.IsEqual(Window(Home).Property(sc.screen),profiles)</visible>
+      <left>150</left><top>899</top><width>750</width><height>135</height>
+      <textcolor>FFFF9B84</textcolor><label>$INFO[Window(Home).Property(sc.error)]</label>
+    </control>
+    <include>SC_Catalog</include>
+  </controls>
+</window>

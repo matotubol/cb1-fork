@@ -8,6 +8,8 @@ grep -aqF 'KODI_DRM_LEASE_FD' "$bin" || { echo "Build the lease-enabled Kodi fir
 scratch=$(mktemp -d "$PWD/target/$rev/reject.XXXXXXXX")
 trap 'rm -rf -- "$scratch"' EXIT
 ulimit -c 0
+printf 'pcm.default { type null }\n' >"$scratch/asound.conf"
+export ALSA_CONFIG_PATH="$scratch/asound.conf" PULSE_SERVER="unix:$scratch/no-pulse"
 for fd in 0 9 9junk; do
     export VE_KODI_DATA="$scratch/$fd"
     rc=0

@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<includes>
+  <include name="SC_Focus">
+    <animation effect="zoom" start="100" end="103" time="135" center="auto" tween="sine" easing="out">Focus</animation>
+    <animation effect="zoom" start="103" end="100" time="115" center="auto" tween="sine" easing="in">UnFocus</animation>
+  </include>
+  <include name="SC_Utility">
+    <top>67</top><width>86</width><height>80</height>
+    <textcolor>00FFFFFF</textcolor><focusedcolor>00FFFFFF</focusedcolor>
+    <texturenofocus border="18" colordiffuse="B8212830">sc/surface.png</texturenofocus>
+    <ondown condition="String.IsEqual(Window(Home).Property(sc.wanted),series)">302</ondown>
+    <ondown condition="String.IsEqual(Window(Home).Property(sc.wanted),library)">303</ondown>
+    <ondown condition="String.IsEqual(Window(Home).Property(sc.screen),catalog)">301</ondown>
+    <ondown condition="String.IsEqual(Window(Home).Property(sc.screen),login)">101</ondown>
+    <ondown condition="String.IsEqual(Window(Home).Property(sc.screen),retry) | String.IsEqual(Window(Home).Property(sc.screen),error)">110</ondown>
+    <ondown condition="!String.IsEmpty(Window(Home).Property(sc.hasprofiles)) + String.IsEqual(Window(Home).Property(sc.screen),profiles)">200</ondown>
+    <ondown condition="String.IsEqual(Window(Home).Property(sc.screen),profiles)">201</ondown>
+    <onback>ActivateWindow(shutdownmenu)</onback>
+    <include>SC_Focus</include>
+  </include>
+  <include name="SC_Action">
+    <height>84</height>
+    <width>610</width>
+    <align>center</align>
+    <textoffsetx>0</textoffsetx>
+    <font>font30_title</font>
+    <textcolor>FFFFFFFF</textcolor>
+    <focusedcolor>FF0A1016</focusedcolor>
+    <texturefocus border="18">sc/surface.png</texturefocus>
+    <texturenofocus border="18" colordiffuse="FF25303A">sc/surface.png</texturenofocus>
+    <include>SC_Focus</include>
+  </include>
+  <include name="SC_Field">
+    <definition>
+      <control type="group">
+        <top>$PARAM[y]</top>
+        <control type="button" id="$PARAM[id]">
+          <width>610</width><height>98</height>
+          <textoffsetx>84</textoffsetx>
+          <label>$VAR[$PARAM[value]]</label>
+          <font>font13</font>
+          <textcolor>FFD1D6DD</textcolor><focusedcolor>FFFFFFFF</focusedcolor>
+          <texturefocus border="20">sc/active.png</texturefocus>
+          <texturenofocus border="20">sc/field.png</texturenofocus>
+          <onup>$PARAM[up]</onup><ondown>$PARAM[down]</ondown>
+          <onback>ActivateWindow(shutdownmenu)</onback>
+          <onclick>SetProperty(sc.action,$PARAM[action],home)</onclick>
+          <include>SC_Focus</include>
+        </control>
+        <control type="image">
+          <left>30</left><top>30</top><width>38</width><height>38</height>
+          <texture>$PARAM[icon]</texture>
+        </control>
+      </control>
+    </definition>
+  </include>
+  <variable name="SC_User">
+    <value condition="!String.IsEmpty(Window(Home).Property(sc.user))">$INFO[Window(Home).Property(sc.user)]</value>
+    <value>$INFO[Window(Home).Property(sc.username)]</value>
+  </variable>
+  <variable name="SC_Password">
+    <value condition="!String.IsEmpty(Window(Home).Property(sc.mask))">$INFO[Window(Home).Property(sc.mask)]</value>
+    <value>$INFO[Window(Home).Property(sc.password)]</value>
+  </variable>
+  <include name="SC_Tab">
+    <definition>
+      <control type="group">
+        <left>$PARAM[x]</left>
+        <control type="button" id="$PARAM[id]">
+          <height>76</height><width>200</width>
+          <font>font30_title</font><align>center</align><textoffsetx>0</textoffsetx>
+          <texturefocus border="38">sc/pill.png</texturefocus><texturenofocus />
+          <focusedcolor>FF0A1016</focusedcolor><textcolor>FFE1E3E9</textcolor>
+          <label>$INFO[Window(Home).Property(sc.$PARAM[tab])]</label>
+          <onleft>$PARAM[left]</onleft><onright>$PARAM[right]</onright><onup>901</onup>
+          <ondown condition="!String.IsEmpty(Window(Home).Property(sc.hasitems))">310</ondown>
+          <ondown>311</ondown>
+          <onback>SetProperty(sc.action,leave,home)</onback>
+          <onfocus>SetProperty(sc.wanted,$PARAM[tab],home)</onfocus>
+          <onclick condition="!String.IsEmpty(Window(Home).Property(sc.hasitems))">SetFocus(310)</onclick>
+          <onclick condition="String.IsEmpty(Window(Home).Property(sc.hasitems))">SetProperty(sc.action,refresh,home)</onclick>
+          <include>SC_Focus</include>
+        </control>
+        <control type="image">
+          <visible>String.IsEqual(Window(Home).Property(sc.wanted),$PARAM[tab]) + !Control.HasFocus($PARAM[id])</visible>
+          <top>69</top><left>72</left><height>5</height><width>56</width>
+          <texture colordiffuse="FFFF583F">colors/white.png</texture>
+        </control>
+      </control>
+    </definition>
+  </include>
+  <include name="SC_Profile">
+    <control type="image">
+      <left>13</left><top>12</top><width>575</width><height>88</height>
+      <texture border="18" colordiffuse="FF1D2831">sc/surface.png</texture>
+    </control>
+    <control type="image">
+      <left>28</left><top>23</top><width>66</width><height>66</height>
+      <texture border="18" colordiffuse="$INFO[ListItem.Property(tint)]">sc/surface.png</texture>
+    </control>
+    <control type="label">
+      <left>28</left><top>23</top><width>66</width><height>66</height>
+      <align>center</align><aligny>center</aligny><font>font32_title</font>
+      <label>$INFO[ListItem.Label2]</label>
+    </control>
+    <control type="label">
+      <left>124</left><width>430</width><height>112</height><aligny>center</aligny>
+      <font>font32_title</font><label>$INFO[ListItem.Label]</label>
+    </control>
+  </include>
+  <include file="SC_Catalog.xml" />
+  <include file="SC_Cards.xml" />
+  <include name="SC_Key">
+    <height>83</height><width>85</width><align>center</align><textoffsetx>0</textoffsetx>
+    <font>font32_title</font><focusedcolor>FF0A1016</focusedcolor>
+    <texturefocus border="18">sc/surface.png</texturefocus>
+    <texturenofocus border="18" colordiffuse="FF25303A">sc/surface.png</texturenofocus>
+    <include>SC_Focus</include>
+  </include>
+</includes>

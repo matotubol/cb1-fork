@@ -1,70 +1,161 @@
 #!/usr/bin/env python3
-"""Build a native startup skin over the selected Kodi build's Estuary."""
-from pathlib import Path
+"""Stage Stream Cinema over the matching CB1 build and package both add-ons."""
 import argparse
+import fcntl
+from pathlib import Path
 import re
 import shutil
+import subprocess
 import xml.etree.ElementTree as ET
 import zipfile
 
 root = Path(__file__).resolve().parent
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--revision', default=(root / 'libreelec.rev').read_text().strip())
-parser.add_argument('--stage', action='store_true', help='prepare a local preview only')
+parser.add_argument('--stage', action='store_true', help='prepare a local launch only')
 args = parser.parse_args()
 if not re.fullmatch('[a-f0-9]{40}', args.revision):
     parser.error('Invalid build revision')
 build = root / 'target' / args.revision
 home = build / 'install/share/kodi'
-skin_id = 'skin.videoengine'
+skin_id = 'skin.stream-cinema'
+service_id = 'service.stream-cinema'
 overrides = root / 'addons' / skin_id
+service = root / 'addons' / service_id
 base = home / 'addons/skin.estuary'
-preview = build / 'skin-home'
+preview = build / 'stream-home'
 dest = preview / 'addons' / skin_id
+backend = preview / 'addons' / service_id
 if not (base / 'addon.xml').is_file():
     parser.error('Build the selected Kodi version first with ./build-kodi')
-for xml in overrides.rglob('*.xml'):
-    ET.parse(xml)
+for source in (overrides, service):
+    for xml in source.rglob('*.xml'):
+        ET.parse(xml)
+service_info = ET.parse(service / 'addon.xml').getroot()
+if service_info.get('id') != service_id:
+    parser.error('Wrong service ID')
 
-# Keep the preview independent of the installed stock Kodi resources.
-for subdir in ('', 'system', 'addons'):
-    here = preview / subdir
-    here.mkdir(parents=True, exist_ok=True)
-    for entry in (home / subdir).iterdir():
-        link = here / entry.name
-        if entry.name in {'system', 'addons', 'addon-manifest.xml', skin_id} or link.exists():
+# A second launcher or check can run while the leased player is reading
+# its skin. Publish individual links and generated XML by atomic rename.
+lock = (build / 'skin.lock').open('a')
+fcntl.flock(lock, fcntl.LOCK_EX)
+cargo = shutil.which('cargo') or Path.home() / '.cargo/bin/cargo'
+subprocess.run([cargo, 'build', '--locked', '--quiet', '--bin', 'stream-cinema',
+                '--target-dir', root / 'target'], cwd=root, check=True)
+staged = set()
+
+
+def stage(path, source):
+    staged.add(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temp = path.with_name('.' + path.name + '.new')
+    temp.unlink(missing_ok=True)
+    if isinstance(source, Path):
+        if path.is_symlink() and path.readlink() == source:
+            return
+        temp.symlink_to(source)
+    else:
+        temp.write_bytes(ET.tostring(source, encoding='utf-8', xml_declaration=True))
+    temp.replace(path)
+
+
+# Only the staged system tree changes. Keep the installation available
+# verbatim for upgrades, output checks and build comparison.
+for folder, skip in {
+    '': {'system', 'addons', 'media'},
+    'system': {'addon-manifest.xml', 'advancedsettings.xml', 'keymaps', 'settings'},
+    'system/settings': {'settings.xml'},
+    'addons': {'service.xbmc.versioncheck', skin_id, service_id},
+    'media': {'splash.jpg', 'splash.png'},
+}.items():
+    for path in (home / folder).iterdir():
+        if path.name not in skip:
+            stage(preview / folder / path.name, path)
+manifest = ET.parse(home / 'system/addon-manifest.xml').getroot()
+for item in list(manifest):
+    if item.text == 'service.xbmc.versioncheck':
+        manifest.remove(item)
+for name in (skin_id, service_id):
+    ET.SubElement(manifest, 'addon').text = name
+stage(preview / 'system/addon-manifest.xml', manifest)
+
+# Change the fallback too, so Kodi cannot briefly load Estuary on a reset.
+settings = ET.parse(home / 'system/settings/settings.xml').getroot()
+settings.find(".//setting[@id='lookandfeel.skin']/default").text = skin_id
+stage(preview / 'system/settings/settings.xml', settings)
+# Kodi loads these after guisettings.xml, also covering existing profiles.
+# Debug key logging is inappropriate during credential entry.
+advanced = ET.fromstring(f"""<advancedsettings version="4">
+  <splash>false</splash>
+  <setting id="lookandfeel.skin">{skin_id}</setting>
+  <setting id="lookandfeel.startupwindow">10000</setting>
+  <setting id="lookandfeel.startupaction">0</setting>
+  <setting id="debug.showloginfo">false</setting>
+</advancedsettings>""")
+stage(preview / 'system/advancedsettings.xml', advanced)
+# Long database upgrades can force a splash even when disabled.
+stage(preview / 'media/splash.png', overrides / 'media/sc/dusk.png')
+
+# Keep native playback keymaps. Remove global shortcuts into Kodi's own
+# navigation and the debug toggle that would enable logging key presses.
+for path in (home / 'system/keymaps').rglob('*.xml'):
+    keymap = ET.parse(path).getroot()
+    for window in keymap:
+        if window.tag.lower() not in ('global', 'home'):
             continue
-        link.symlink_to(entry)
-manifest = ET.parse(home / 'system/addon-manifest.xml')
-ET.SubElement(manifest.getroot(), 'addon').text = skin_id
-manifest.write(preview / 'system/addon-manifest.xml', encoding='utf-8', xml_declaration=True)
-if dest.exists():
-    shutil.rmtree(dest)
-shutil.copytree(base, dest)
-addon = ET.parse(dest / 'addon.xml')
-desc = addon.getroot()
+        for button in window.findall('*/*'):
+            action = (button.text or '').strip().lower()
+            if action.startswith('activatewindow(') and action not in (
+                    'activatewindow(home)', 'activatewindow(shutdownmenu)',
+                    'activatewindow(playercontrols)', 'activatewindow(settings)'):
+                button.text = 'noop'
+            elif action in ('toggledebug', 'reloadskin()', 'playlist',
+                            'runscript(script.globalsearch)', 'updatelibrary(video)'):
+                button.text = 'noop'
+    stage(preview / path.relative_to(home), keymap)
+
+# The same standalone keyboard map can be installed in LibreELEC's userdata.
+flirc = root / 'platform/linux/kodi/stream-cinema-flirc.xml'
+stage(preview / 'system/keymaps' / flirc.name, ET.parse(flirc).getroot())
+
+desc = ET.parse(base / 'addon.xml').getroot()
 desc.set('id', skin_id)
-desc.set('name', 'VideoEngine')
-desc.set('version', '0.1.0')
-desc.set('provider-name', 'VideoEngine · based on Estuary by Team Kodi')
+desc.set('name', 'Stream Cinema')
+desc.set('version', '0.3.0')
+desc.set('provider-name', 'Stream Cinema · based on Estuary by Team Kodi')
 meta = desc.find("./extension[@point='xbmc.addon.metadata']")
 for item in list(meta):
     if item.tag not in ('license', 'platform', 'source'):
         meta.remove(item)
-ET.SubElement(meta, 'summary', lang='en_GB').text = 'VideoEngine home with Kodi playback and settings'
+ET.SubElement(meta, 'summary', lang='en_GB').text = 'Stream Cinema with native CB1 playback'
 ET.SubElement(meta, 'description', lang='en_GB').text = 'Native home screen based on Estuary by phil65 and Team Kodi.'
-addon.write(dest / 'addon.xml', encoding='utf-8', xml_declaration=True)
-for path in overrides.rglob('*'):
-    if not path.is_file() or path.name.startswith('.') or path.is_symlink():
-        continue
-    output = dest / path.relative_to(overrides)
-    output.parent.mkdir(exist_ok=True, parents=True)
-    output.unlink(missing_ok=True)
-    output.symlink_to(path)
+ET.SubElement(ET.SubElement(meta, 'assets'), 'icon').text = 'media/sc/mark.png'
+stage(dest / 'addon.xml', desc)
+includes = ET.parse(base / 'xml/Includes.xml').getroot()
+ET.SubElement(includes, 'include', file='Includes_SC.xml')
+stage(dest / 'xml/Includes.xml', includes)
+toast = ET.parse(base / 'xml/DialogNotification.xml').getroot()
+visible = toast.find('./controls/control/visible')
+visible.text = f'[{visible.text}] + !Window.IsActive(Home)'
+stage(dest / 'xml/DialogNotification.xml', toast)
+
+for source, target in ((base, dest), (overrides, dest), (service, backend)):
+    for path in source.rglob('*'):
+        if not path.is_file() or path.name.startswith('.') or path.is_symlink() or path.suffix == '.pyc':
+            continue
+        relative = path.relative_to(source)
+        if source == base and (str(relative) in ('addon.xml', 'xml/Includes.xml',
+                                                 'xml/Startup.xml', 'xml/DialogNotification.xml')
+                               or (overrides / relative).exists()):
+            continue
+        stage(target / relative, path)
+stage(backend / 'bin/stream-cinema', root / 'target/debug/stream-cinema')
+
 if not args.stage:
-    package = build / f"{skin_id}-{desc.get('version')}.zip"
-    with zipfile.ZipFile(package, 'w', compression=zipfile.ZIP_DEFLATED) as z:
-        for path in sorted(dest.rglob('*')):
-            if path.is_file():
-                z.write(path, path.relative_to(dest.parent))
+    for folder, info in ((backend, service_info), (dest, desc)):
+        package = build / f"{folder.name}-{info.get('version')}.zip"
+        with zipfile.ZipFile(package, 'w', compression=zipfile.ZIP_DEFLATED) as z:
+            for path in sorted(staged):
+                if path.is_relative_to(folder):
+                    z.write(path, path.relative_to(folder.parent))
     print(package)

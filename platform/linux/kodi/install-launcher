@@ -3,24 +3,20 @@ set -euo pipefail
 cd "$(dirname "$0")/../../.."
 dir="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
 mkdir -p "$dir"
-file="$dir/org.videoengine.KodiCB1.desktop"
+file="$dir/org.streamcinema.StreamCinema.desktop"
 cat > "$file" <<DESKTOP
 [Desktop Entry]
 Type=Application
-Name=Kodi CB1
+Name=Stream Cinema
 Comment=Play fullscreen on the LG with a remote on the HP
 Exec="$PWD/kodi"
-Icon=$PWD/target/$(cat libreelec.rev)/install/share/kodi/media/icon256x256.png
+Icon=$PWD/addons/skin.stream-cinema/media/sc/mark.png
 Terminal=false
 Categories=AudioVideo;Video;Player;
-Actions=Window;Skin;LG;Quit;
-
-[Desktop Action Skin]
-Name=Preview VideoEngine home in a window
-Exec="$PWD/kodi" --skin --windowed
+Actions=Window;LG;Quit;
 
 [Desktop Action Window]
-Name=Open Kodi in a desktop window
+Name=Open Stream Cinema in a desktop window
 Exec="$PWD/kodi" --windowed
 
 [Desktop Action LG]
@@ -28,8 +24,13 @@ Name=Open LG in SDR without remote
 Exec="$PWD/kodi" --tv
 
 [Desktop Action Quit]
-Name=Quit Kodi CB1
+Name=Quit Stream Cinema
 Exec="$PWD/kodi" --quit
 DESKTOP
 desktop-file-validate "$file"
+# Retire only this checkout's old entry. VideoEngine also used that ID.
+old="$dir/org.videoengine.KodiCB1.desktop"
+if [[ -f $old ]] && grep -Fxq "Exec=\"$PWD/kodi\"" "$old"; then
+    rm -- "$old"
+fi
 update-desktop-database "$dir"
