@@ -16,15 +16,17 @@ def git(folder, *args):
 def checkout(project, revision):
     if not re.fullmatch("[0-9a-f]{40}", revision):
         raise SystemExit(f"Invalid revision for {project}")
-    dst = ROOT / "xbmc" if project == "xbmc" else ROOT / "local/src" / project / revision
+    dst = ROOT.parent / "cb1-xbmc" if project == "xbmc" else ROOT / "local/src" / project / revision
     if not (dst / ".git").exists():
+        if dst.exists() and (not dst.is_dir() or any(dst.iterdir())):
+            raise SystemExit(f"Cannot initialize a checkout in nonempty {dst}")
         dst.mkdir(parents=True, exist_ok=True)
         git(dst, "init", "-q")
         git(dst, "remote", "add", "upstream", f"https://github.com/CroqueMr/{project}.git")
-    if not (dst / ".git/index").exists():
+    if not (dst / git(dst, "rev-parse", "--git-path", "index")).exists():
         git(dst, "fetch", "--depth=1", "upstream", revision)
         if project == "xbmc":
-            git(dst, "checkout", "-q", "-b", "videoengine", revision)
+            git(dst, "checkout", "-q", "-b", "stream-cinema/local", revision)
         else:
             git(dst, "checkout", "-q", "--detach", revision)
     if git(dst, "rev-parse", "HEAD") != revision:
@@ -48,9 +50,9 @@ def main():
     for project, revision in refs.items():
         src = checkout(project, revision)
         link = tree / project
-        if not link.exists():
-            link.symlink_to(src, target_is_directory=True)
-        if link.resolve() != src:
+        if not link.is_symlink() and not link.exists():
+            link.symlink_to(src.relative_to(tree, walk_up=True), target_is_directory=True)
+        if link.resolve() != src.resolve():
             raise SystemExit(f"Wrong source link: {link}")
         if project == "xbmc" and git(src, "rev-parse", "HEAD") == revision:
             for patch in sorted((ROOT / "patches").glob("*.patch")):

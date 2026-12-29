@@ -7,6 +7,38 @@ Rust worker for authentication, local profiles, the catalog and its cache.
 Playback, subtitles, settings and the enhanced CB1 panels remain native.
 No VideoEngine or CB1 Studio checkout is needed to run it.
 
+## Development folders
+
+Keep the two repositories side by side. Run the commands in this guide
+from `cb1-fork/`.
+
+```text
+CB1/
+├── cb1-fork/
+│   ├── addons/     Stream Cinema skin and Kodi service
+│   ├── crates/     Rust worker and native output checks
+│   ├── platform/   Display, remote and launcher integration
+│   ├── patches/    Portable Kodi changes
+│   ├── local/      Private profiles and downloaded sources (ignored)
+│   └── target/     Builds, packages and tests (ignored)
+└── cb1-xbmc/       Kodi C++ checkout
+```
+
+For UI work, edit `addons/skin.stream-cinema/` and restart with
+`./kodi --windowed`. The launcher stages the skin on each start.
+For Kodi changes, work in `../cb1-xbmc/` and rebuild with `./build-kodi`.
+
+On a fresh setup, clone [cb1-xbmc](https://github.com/matotubol/cb1-xbmc)
+beside this repository and add its upstream for update checks.
+
+```bash
+git clone https://github.com/matotubol/cb1-xbmc.git ../cb1-xbmc
+git -C ../cb1-xbmc remote add upstream https://github.com/CroqueMr/xbmc.git
+```
+
+If the sibling folder is absent, `./build-kodi` can also create it from the
+pinned upstream revision and apply the patches here.
+
 ## Launch
 
 Run these commands from this directory. The GNOME application **Stream Cinema**
@@ -232,14 +264,14 @@ excluded from FFmpeg. Image encoders support Kodi's thumbnails.
 
 This repository tracks the UI, scripts, display broker, four portable
 Kodi patches and [the selected LibreELEC commit](libreelec.rev).
-`xbmc/` is a separate local Git repository. The other sources live under
-`local/src/`. Check both `git status` and `git -C xbmc status`.
+`../cb1-xbmc/` is a separate local Git repository. The other sources live under
+`local/src/`. Check both `git status` and `git -C ../cb1-xbmc status`.
 
 1. Run `./update`. It fetches CroqueMr's integration and Kodi revisions,
    shows changed components and runs a Git trial merge of committed Kodi
    changes. The command leaves the active pin and source files alone.
 2. Review the diffs with your coding assistant. Keep the current build
-   if the changes are unsuitable. On a new branch in `xbmc/`, merge the
+   if the changes are unsuitable. On a new branch in `../cb1-xbmc/`, merge the
    matching Kodi commit printed by the tool. Resolve conflicts there.
    On a fresh clone, commit the applied patches in that checkout
    before merging. Refresh the tracked patches against the new upstream
