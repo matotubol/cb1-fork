@@ -14,3 +14,10 @@
   corresponding patches.
 - Run ./check after changes. Keep generated files under target/ and never
   interrupt an active TV lease to run a test.
+
+## Documentation
+
+- Keep README.md a short quick start. Edit it only when setup, everyday
+  commands, project entry points or required credits change.
+- Keep implementation notes, prompts, test results and task summaries out
+  of the README. Use Git history for changes and the reply for test results.
