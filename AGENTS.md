@@ -8,6 +8,8 @@
   credentials, and keep private data under local/.
 - Use original streams. No server transcode, audio re-encoding or burned
   subtitles. Preserve the existing Kodi output checks.
+- Follow CroqueMr/libreelec-CB1 integration pins for all components,
+  including Kodi. Never merge individual upstream branch tips by default.
 - For updates, run ./update first. Explain the changed pins, review the
   actual code and test a separate candidate before switching. Keep Kodi
   changes in the sibling `../cb1-xbmc` repository and refresh the

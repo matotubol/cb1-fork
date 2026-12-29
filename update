@@ -1,11 +1,12 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S python3 -B
 """Compare upstream to the active build. Activation is an explicit operation."""
 import argparse
-import json
 from pathlib import Path
 import re
 import subprocess
 import sys
+
+from scripts.sources import git, pins, verify_kodi
 
 root = Path(__file__).resolve().parent
 pin = root / 'libreelec.rev'
@@ -13,10 +14,6 @@ active = pin.read_text().strip()
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--use', metavar='COMMIT', help='switch to a tested local build or roll back')
 args = parser.parse_args()
-
-
-def git(path, *cmd):
-    return subprocess.check_output(['git', '-C', path, *cmd], text=True).strip()
 
 
 if args.use:
@@ -27,7 +24,7 @@ if args.use:
     temp = pin.with_suffix('.rev.tmp')
     temp.write_text(new + '\n')
     temp.replace(pin)
-    print(f'Active: {new}\nRollback: ./update --use {active}')
+    print(f'Active: {new}')
     sys.exit()
 
 le = root/'local/src/libreelec-CB1'/active
@@ -40,19 +37,17 @@ git(le, 'fetch', '--quiet', '--no-tags', *depth, 'upstream', 'main')
 new = git(le, 'rev-parse', 'upstream/main')
 print(f'Active   {active}\nUpstream {new}')
 if active == new:
+    current = pins(le, active)
+    verify_kodi(kodi, current['Kodi']['source_revision'])
     print('Already at upstream main.')
     sys.exit(0)
-
-
-def pins(rev):
-    return json.loads(git(le, 'show', rev + ':config/cb1-versions.json'))
 
 
 def version(entry):
     return entry.get('source_revision') or entry.get('revision') or entry.get('version')
 
 
-before, after = pins(active), pins(new)
+before, after = pins(le, active), pins(le, new)
 for component in sorted(set(before) | set(after)):
     if before.get(component) != after.get(component):
         print(f'{component}: {version(before.get(component, {}))} -> {version(after.get(component, {}))}')
@@ -61,19 +56,18 @@ print(git(le, 'diff', '--stat', active, new))
 base = before['Kodi']['source_revision']
 wanted = after['Kodi']['source_revision']
 if base != wanted:
-    if not re.fullmatch('[a-f0-9]{40}', wanted):
-        sys.exit('Invalid upstream Kodi revision.')
     if subprocess.run(['git', '-C', kodi, 'cat-file', '-e', wanted + '^{commit}'],
                       stderr=subprocess.DEVNULL).returncode:
         git(kodi, 'fetch', '--quiet', '--no-tags', '--depth=64', 'upstream', wanted)
     print('\nKodi changes')
     print(git(kodi, 'diff', '--stat', base, wanted))
-    if git(kodi, 'status', '--porcelain'):
-        sys.exit('Kodi has local edits. Commit them in ../cb1-xbmc before checking the merge.')
     ancestry = subprocess.run(['git', '-C', kodi, 'merge-base', '--is-ancestor', wanted, 'HEAD'])
     if ancestry.returncode == 0:
-        print('Kodi already includes this revision. No merge needed.')
+        verify_kodi(kodi, wanted)
+        print('Kodi matches the integration pin plus local patches.')
     elif ancestry.returncode == 1:
+        if git(kodi, 'status', '--porcelain'):
+            sys.exit('Kodi has local edits. Commit them in ../cb1-xbmc before checking the merge.')
         result = subprocess.run(['git', '-C', kodi, 'merge-tree', '--write-tree', '--name-only',
                                  '--merge-base', base, 'HEAD', wanted], capture_output=True, text=True)
         if result.returncode:
@@ -83,6 +77,8 @@ if base != wanted:
         print(f'After review, merge on a branch in ../cb1-xbmc: git -C ../cb1-xbmc merge --no-ff {wanted}')
     else:
         sys.exit('Could not verify Kodi history.')
+else:
+    verify_kodi(kodi, wanted)
 print(f'Build after review: ./build-kodi {new}')
 print(f'Preview: ./kodi --revision {new} --windowed')
 print('No version was activated.')

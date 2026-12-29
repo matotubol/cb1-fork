@@ -4,6 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 rev=${1:-$(cat libreelec.rev)}
 ./kodi --revision "$rev" --version
+python3 -B -c 'import sys; from scripts.sources import verify_build; verify_build(sys.argv[1])' "$rev"
 ./platform/linux/kodi/test-launch
 ./crates/ve-cb1/tests/test-scanout
 ./crates/ve-cb1/tests/test-lease
